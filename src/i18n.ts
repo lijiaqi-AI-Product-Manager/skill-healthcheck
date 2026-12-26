@@ -198,6 +198,11 @@ const zh = {
                                      登记单个技能来源：github:owner/repo/path、GitHub 链接或 <git-url>#<path>
   skill-healthcheck record           只记录一次快照，不输出（给钩子/定时任务用）
 
+  只读目录清单和变更检查，默认 codex。不会读取会话或更新历史。
+  skill-healthcheck snapshot <dir> [--dialect codex|claude-code|dsh]
+  skill-healthcheck audit <dir> [--dialect ...] [--baseline <file>] [--new-only]
+                          [--fail-on error|warning|note|never] [--json|--sarif]
+
 选项
   --all            展开所有条目和详情
   --json           机器可读输出
@@ -217,6 +222,8 @@ const zh = {
 它只读你的技能和配置，从不修改、从不自动更新。记录保存在 ~/.skill-healthcheck/。`,
   'cli.unknownPlatform': (p: string) => `未知平台：${p}`,
   'cli.unknownLang': (l: string) => `不支持的语言：${l}（可选 zh、en）`,
+  'cli.auditUsage': () => '请指定一个技能目录，基线和输出选项见 --help。',
+  'cli.badBaseline': () => '基线不可读、格式不正确或宿主类型不一致。',
   'cli.unknownCommand': (cmd: string) => `未知命令：${cmd}`,
   'cli.whyUsage': () => '用法：skill-healthcheck why "<现象>" 或 --since <日期>',
   'cli.adoptUsage': () => '用法：skill-healthcheck adopt <name> <来源>  或  skill-healthcheck adopt --repo <仓库>',
@@ -434,6 +441,11 @@ Usage
                                      register one skill's source: github:owner/repo/path, a GitHub URL, or <git-url>#<path>
   skill-healthcheck record           record a snapshot silently (for hooks and schedulers)
 
+  Read a skills root without sessions or journal writes. Default dialect is codex.
+  skill-healthcheck snapshot <dir> [--dialect codex|claude-code|dsh]
+  skill-healthcheck audit <dir> [--dialect ...] [--baseline <file>] [--new-only]
+                          [--fail-on error|warning|note|never] [--json|--sarif]
+
 Options
   --all            show every item and its details
   --json           machine-readable output
@@ -454,6 +466,8 @@ Exit codes: 0 healthy, 1 something is broken, 2 usage error, 3 the tool itself f
 Read-only: it never modifies or auto-updates anything. The journal lives in ~/.skill-healthcheck/.`,
   'cli.unknownPlatform': (p) => `unknown platform: ${p}`,
   'cli.unknownLang': (l) => `unsupported language: ${l} (use zh or en)`,
+  'cli.auditUsage': () => 'Specify a single skills directory. See --help for baseline and output options.',
+  'cli.badBaseline': () => 'Cannot read this baseline. Check its format and dialect.',
   'cli.unknownCommand': (cmd) => `unknown command: ${cmd}`,
   'cli.whyUsage': () => 'usage: skill-healthcheck why "<symptom>" or --since <date>',
   'cli.adoptUsage': () => 'usage: skill-healthcheck adopt <name> <source>  or  skill-healthcheck adopt --repo <repo>',

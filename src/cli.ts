@@ -1,9 +1,13 @@
 #!/usr/bin/env node
-import { readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { lstatSync, readFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { runCheck, scanAndRecord, type CheckOptions } from './check.js'
+import { createManifest, dialects } from './manifest.js'
+import type { Dialect } from './frontmatter.js'
+import { parseManifest, auditManifest, auditFailed, thresholds } from './audit.js'
+import { auditSarif, auditText } from './audit-report.js'
 import { nowMs } from './env.js'
 import { isLang, setLang, t } from './i18n.js'
 import type { JournalEvent } from './journal.js'
@@ -17,6 +21,11 @@ async function main(argv: string[]): Promise<number> {
     args: argv,
     allowPositionals: true,
     options: {
+      dialect: { type: 'string' },
+      baseline: { type: 'string' },
+      'fail-on': { type: 'string' },
+      'new-only': { type: 'boolean' },
+      sarif: { type: 'boolean' },
       all: { type: 'boolean' },
       json: { type: 'boolean' },
       offline: { type: 'boolean' },
@@ -64,6 +73,42 @@ async function main(argv: string[]): Promise<number> {
   }
   const since = values.since ? parseDate(values.since) : undefined
   const [command = 'check', ...rest] = positionals
+
+  const auditFlags = values.baseline !== undefined || values['fail-on'] !== undefined || values['new-only'] || values.sarif
+  if (command === 'snapshot' || command === 'audit') {
+    const dialect = (values.dialect ?? 'codex') as Dialect
+    const threshold = (values['fail-on'] ?? 'error') as typeof thresholds[number]
+    if (rest.length !== 1 || !rest[0] || !dialects.includes(dialect) || !thresholds.includes(threshold)
+        || (command === 'snapshot' && auditFlags) || (values['new-only'] && !values.baseline)
+        || (values.sarif && values.json) || values.baseline === ''
+        || values.platform || values.profile || values.explain || values.repo || values.force || values.name || values.since) {
+      throw new UsageError(t('cli.auditUsage'))
+    }
+    const root = resolve(values.cwd ?? '.', rest[0])
+    let baseline
+    if (values.baseline) {
+      try {
+        const file = resolve(values.cwd ?? '.', values.baseline)
+        const info = lstatSync(file)
+        if (!info.isFile() || info.size > 16 * 1024 * 1024) throw new Error()
+        baseline = parseManifest(readFileSync(file, 'utf8'))
+        if (baseline.dialect !== dialect) throw new Error()
+      } catch {
+        throw new UsageError(t('cli.badBaseline'))
+      }
+    }
+    const manifest = createManifest(root, dialect)
+    if (command === 'snapshot') {
+      console.log(JSON.stringify(manifest, null, 2))
+      return 0
+    }
+    const report = auditManifest(manifest, baseline)
+    const failed = auditFailed(report, threshold, values['new-only'])
+    console.log(values.sarif ? JSON.stringify(auditSarif(report), null, 2)
+      : values.json ? JSON.stringify({ ...report, threshold, failed, newOnly: Boolean(values['new-only']) }, null, 2) : auditText(report))
+    return failed ? 1 : 0
+  }
+  if (auditFlags || values.dialect !== undefined) throw new UsageError(t('cli.auditUsage'))
 
   switch (command) {
     case 'check': {
@@ -217,7 +262,8 @@ function readVersion(): string {
 }
 
 main(process.argv.slice(2)).then(
-  (code) => process.exit(code),
+  // Large JSON reports can outlive a single pipe buffer.
+  (code) => { process.exitCode = code },
   (error) => {
     if (error instanceof UsageError || (error as { code?: string })?.code?.startsWith?.('ERR_PARSE_ARGS')) {
       console.error(error.message)
