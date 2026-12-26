@@ -29,11 +29,11 @@ describe('renderCheck', () => {
     expect(out).toMatch(/…另 \d+ 项/)
   })
 
-  it('ends with an all-clear line when nothing needs attention', async () => {
+  it('qualifies a local-only conclusion when the source is unknown', async () => {
     const s = sandbox()
     write(join(s.DSH_HOME, 'skills', 'ok', 'SKILL.md'), skillMd({ name: 'ok', description: 'fine' }))
     const out = strip(renderCheck(await runCheck({ platform: 'dsh', cwd: s.project, sessions: false, offline: true, store: new Store() })))
-    expect(out.split('\n').at(-1)).toContain('都还在正常工作')
+    expect(out.split('\n').at(-1)).toContain('本地检查未发现阻断项')
   })
 })
 
@@ -63,5 +63,20 @@ describe.runIf(existsSync(cli))('cli', () => {
     expect(() => JSON.parse(json.out)).not.toThrow()
     expect(run(['frobnicate'], { ...s }).code).toBe(2)
     expect(run(['adopt', 'x', '--upload-pack=evil'], { ...s }).code).toBe(2)
+  })
+})
+
+describe('checkup conclusions', () => {
+  it('never says all is well when a dependency is missing', async () => {
+    const s = sandbox()
+    write(join(s.DSH_HOME, 'profiles/desktop/package.json'), JSON.stringify({ dependencies: { absent: '*' } }))
+    const out = renderCheck(await runCheck({ cwd: s.project, offline: true, sessions: false }))
+    expect(out).not.toContain('都还在正常工作')
+    expect(out).toContain('请核对宿主或插件')
+  })
+  it('separates an empty scan from proof of success', async () => {
+    const s = sandbox('generic')
+    const out = renderCheck(await runCheck({ cwd: s.project, offline: true, sessions: false }))
+    expect(out).toContain('没有发现技能或插件')
   })
 })

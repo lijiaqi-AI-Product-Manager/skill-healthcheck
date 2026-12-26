@@ -39,12 +39,19 @@ export async function checkPlugins(platform: PlatformInfo, options: { offline?: 
   const host = platform.host.version
   const plugins: PluginInfo[] = []
   for (const [name, spec] of Object.entries(deps)) {
-    const installed = readJson(join(platform.profileDir, 'node_modules', ...name.split('/'), 'package.json'))
+    const installed = NPM_NAME.test(name) ? readJson(join(platform.profileDir, 'node_modules', ...name.split('/'), 'package.json')) : undefined
     const info: PluginInfo = { name, spec, official: name.startsWith(DSH_SCOPE), state: 'ok', version: installed?.version }
     if (!installed) {
       info.state = 'broken'
       info.reason = t('plugin.notInstalled')
-    } else if (host) {
+    } else if (typeof installed.version !== 'string' || !semver.valid(installed.version)) {
+      info.state = 'broken'
+      info.version = undefined
+      info.reason = t('plugin.versionInvalid')
+    } else if (!host) {
+      info.state = 'unknown'
+      info.reason = t('host.noVersion')
+    } else {
       const unmet = unmetHostRequirements(installed, host)
       const exempt = isExempt(exemptions, name, installed.version, host)
       if (unmet.length && !exempt) {
@@ -60,7 +67,20 @@ export async function checkPlugins(platform: PlatformInfo, options: { offline?: 
   const checkedRegistry = !options.offline && plugins.length > 0
   if (checkedRegistry) {
     const view = options.view ?? npmView
-    await Promise.all(plugins.map((p) => (p.version ? registryCheck(p, host, platform.profileDir!, view) : Promise.resolve())))
+    const pending = plugins.filter(p => p.version && p.state !== 'broken')
+    let cursor = 0
+    const worker = async () => {
+      while (cursor < pending.length) {
+        const p = pending[cursor++]!
+        try {
+          await registryCheck(p, host, platform.profileDir!, view)
+        } catch {
+          p.state = 'unknown'
+          p.reason = t('plugin.incomplete')
+        }
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(4, pending.length) }, worker))
   }
   return { bundles, plugins, checkedRegistry }
 }
@@ -87,7 +107,8 @@ function isExempt(exemptions: any, name: string, version: string, host: string):
 
 async function registryCheck(p: PluginInfo, host: string | undefined, cwd: string, npmViewFn: RegistryView) {
   const view = await npmViewFn(p.name, cwd)
-  if (!view) {
+  if (!view || !semver.valid(view['dist-tags']?.latest ?? view.version)) {
+    p.reason = t('plugin.incomplete')
     if (p.state === 'ok') p.state = 'unknown'
     return
   }
@@ -107,7 +128,12 @@ async function registryCheck(p: PluginInfo, host: string | undefined, cwd: strin
   p.latest = latest
   // `npm view <name>` describes the latest version's manifest already, but be explicit.
   const latestMeta = view.version === latest ? view : await npmViewFn(`${p.name}@${latest}`, cwd)
-  const unmet = host && latestMeta ? unmetHostRequirements(latestMeta, host) : []
+  if (!host || !latestMeta || latestMeta.version !== latest) {
+    p.state = 'unknown'
+    p.reason = t('plugin.incomplete')
+    return
+  }
+  const unmet = unmetHostRequirements(latestMeta, host)
   if (unmet.length) {
     p.reason = t('plugin.latestIncompatible', latest, unmet[0]!)
     if (p.state === 'ok') p.state = 'unknown'
@@ -116,7 +142,7 @@ async function registryCheck(p: PluginInfo, host: string | undefined, cwd: strin
   if (p.state === 'ok' || p.exempted) p.state = 'upgradable'
 }
 
-const NPM_NAME = /^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/
+const NPM_NAME = /^(@[a-z0-9~][a-z0-9-._~]*\/)?[a-z0-9~][a-z0-9-._~]*$/
 
 /** `npm` is a .cmd on Windows and needs a shell, so only ever pass it validated specs. */
 export function isSafeNpmSpec(spec: string): boolean {
@@ -147,9 +173,9 @@ function npmView(name: string, cwd: string): Promise<any | undefined> {
 export function pluginFindings(report: PluginReport | undefined): Finding[] {
   if (!report) return []
   return report.plugins
-    .filter((p) => p.state === 'broken' || p.exempted)
+    .filter((p) => p.state === 'broken' || p.state === 'unknown' || p.exempted)
     .map((p) => ({
-      code: p.state === 'broken' ? 'plugin-broken' : 'plugin-exempted',
+      code: p.state === 'broken' ? 'plugin-broken' : p.state === 'unknown' ? 'plugin-unknown' : 'plugin-exempted',
       severity: p.state === 'broken' ? ('critical' as const) : ('medium' as const),
       subject: p.name,
       message: p.reason ?? t('plugin.broken'),

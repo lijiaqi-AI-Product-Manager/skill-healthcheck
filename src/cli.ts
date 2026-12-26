@@ -120,6 +120,7 @@ async function main(argv: string[]): Promise<number> {
         if (result.newEvents.some((e) => e.kind === 'baseline')) console.log(c.dim(t('r.recordingStarted', result.newEvents.length)))
       }
       const bad =
+        !result.platform.host.ok ||
         result.verdicts.some((v) => v.state === 'broken') ||
         result.orphanFindings.some((f) => f.severity === 'critical' || f.severity === 'high') ||
         result.pluginFindings.some((f) => f.severity === 'critical')
@@ -187,7 +188,8 @@ async function main(argv: string[]): Promise<number> {
       return 0
     }
     case 'record': {
-      const { newEvents } = scanAndRecord(options)
+      const { newEvents, store } = scanAndRecord(options)
+      if (store.writeError) throw new Error(store.writeError)
       if (values.json) console.log(JSON.stringify(newEvents))
       return 0
     }

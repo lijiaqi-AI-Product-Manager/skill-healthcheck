@@ -98,6 +98,12 @@ const zh = {
   'plugin.deprecated': (msg: string) => `已被作者弃用：${msg}`,
   'plugin.stale': () => '超过一年没有发布新版本，且与当前 dsh 不兼容',
   'plugin.latestIncompatible': (latest: string, req: string) => `${latest} 也不兼容当前 dsh（${req}）`,
+  'plugin.versionInvalid': () => '插件版本不可用。',
+  'plugin.incomplete': () => '无法确认最新版本的兼容性。',
+  'r.unverified': (n: number) => ' · ' + n + ' 未确认',
+  'r.reviewHost': (n: number) => '请核对宿主或插件提示，共' + n,
+  'r.empty': () => '没有发现技能或插件，检查目录和宿主设置。',
+  'r.partial': () => '本地检查未发现阻断项，部分证据未能核实。',
   'plugin.broken': () => '失效',
 
   // check report
@@ -347,6 +353,12 @@ const en: Catalog = {
   'plugin.deprecated': (msg) => `deprecated by its author: ${msg}`,
   'plugin.stale': () => 'no release in over a year, and incompatible with this dsh',
   'plugin.latestIncompatible': (latest, req) => `${latest} doesn't support this dsh either (${req})`,
+  'plugin.versionInvalid': () => 'Invalid installed version.',
+  'plugin.incomplete': () => 'Latest compatibility unconfirmed.',
+  'r.unverified': (n: number) => ' · ' + n + ' unknown',
+  'r.reviewHost': (n: number) => 'Host or plugin findings to review: ' + n,
+  'r.empty': () => 'No skills or plugins found. Check the roots and host.',
+  'r.partial': () => 'No local blockers detected. Some evidence is unavailable.',
   'plugin.broken': () => 'broken',
 
   'r.header': (label, profile, when) => `skill-healthcheck · ${label}${profile} · ${when}`,
