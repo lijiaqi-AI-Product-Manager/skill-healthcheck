@@ -157,6 +157,7 @@ const zh = {
   'log.scriptsAdded': (files: string) => `新增脚本 ${files}`,
   'log.scriptsChanged': (files: string) => `脚本改动 ${files}`,
   'log.join': () => '；',
+  'journal.incomplete': () => '扫描不完整，保留上一次完整记录。',
   'journal.baselineNote': () => '首次记录时已存在，时间取自文件时间',
   'journal.removedNote': () => '删除时间介于上次记录和本次之间',
 
@@ -402,6 +403,7 @@ const en: Catalog = {
   'log.scriptsAdded': (files) => `new scripts ${files}`,
   'log.scriptsChanged': (files) => `scripts changed ${files}`,
   'log.join': () => '; ',
+  'journal.incomplete': () => 'Incomplete scan. Kept the last complete snapshot.',
   'journal.baselineNote': () => 'already present at the first run; time taken from the file',
   'journal.removedNote': () => 'removed some time between the previous run and this one',
 

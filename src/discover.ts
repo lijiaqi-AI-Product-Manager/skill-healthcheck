@@ -76,7 +76,12 @@ function scanCodexRoot(root: SkillRoot): { entries: SkillEntry[]; nested: Nested
       if (!isMissing(error)) errors.push({ path: dir, reason: reasonOf(error) })
       return
     }
-    if (seen.has(real) || dirs++ >= CODEX_MAX_DIRS) return
+    if (seen.has(real)) return
+    if (dirs >= CODEX_MAX_DIRS) {
+      if (dirs++ === CODEX_MAX_DIRS) errors.push({ path: root.path, reason: 'Codex scan limit: ' + CODEX_MAX_DIRS })
+      return
+    }
+    dirs++
     seen.add(real)
     let names: string[]
     try {
