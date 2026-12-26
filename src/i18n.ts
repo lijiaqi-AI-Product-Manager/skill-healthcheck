@@ -213,6 +213,7 @@ const zh = {
 选项
   --all            展开所有条目和详情
   --json           机器可读输出
+  --local-only     仅检查本地安装，不读取会话、不联网、不写历史。
   --offline        不联网（不查上游、不查 npm）
   --no-sessions    不读会话日志
   --since <日期>   log/why 的起始时间，如 2026-10-01
@@ -228,6 +229,9 @@ const zh = {
 退出码：0 正常，1 有失效项，2 用法错误，3 工具自身出错。
 它只读你的技能和配置，从不修改、从不自动更新。记录保存在 ~/.skill-healthcheck/。`,
   'cli.unknownPlatform': (p: string) => `未知平台：${p}`,
+  'cli.localUsage': () => '--local-only 仅适用于 check，无法与 --explain 同用。',
+  'cli.badProfile': () => '请使用单个配置名称。',
+  'r.localOnly': () => '仅检查本地安装，不读取会话、不联网、不写历史。',
   'cli.unknownLang': (l: string) => `不支持的语言：${l}（可选 zh、en）`,
   'cli.auditUsage': () => '请指定一个技能目录，基线和输出选项见 --help。',
   'cli.badBaseline': () => '基线不可读、格式不正确或宿主类型不一致。',
@@ -463,6 +467,7 @@ Usage
 Options
   --all            show every item and its details
   --json           machine-readable output
+  --local-only     Local installation only. No sessions, network, Git or history writes.
   --offline        no network (no upstream or npm checks)
   --no-sessions    don't read session logs
   --since <date>   start time for log/why, e.g. 2026-10-01
@@ -479,6 +484,9 @@ Options
 Exit codes: 0 healthy, 1 something is broken, 2 usage error, 3 the tool itself failed.
 Read-only: it never modifies or auto-updates anything. The journal lives in ~/.skill-healthcheck/.`,
   'cli.unknownPlatform': (p) => `unknown platform: ${p}`,
+  'cli.localUsage': () => 'Use --local-only with check, without --explain.',
+  'cli.badProfile': () => 'Use a single profile name.',
+  'r.localOnly': () => 'Local installation only. No sessions, network, Git or history writes.',
   'cli.unknownLang': (l) => `unsupported language: ${l} (use zh or en)`,
   'cli.auditUsage': () => 'Specify a single skills directory. See --help for baseline and output options.',
   'cli.badBaseline': () => 'Cannot read this baseline. Check its format and dialect.',

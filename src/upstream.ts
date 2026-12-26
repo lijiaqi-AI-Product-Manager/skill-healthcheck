@@ -57,8 +57,9 @@ export type ProvenanceCache = Map<string, Promise<RepoInfo | undefined>>
 
 export async function resolveProvenance(skill: InstalledSkill, platform: PlatformInfo, sources: SourcesFile, cache?: ProvenanceCache): Promise<Provenance> {
   if (skill.root.bundled) return { kind: 'bundled' }
-  const adopted = sources[skill.skill.name] ?? sources[skill.file]
-  if (adopted) return { kind: 'git', url: adopted.url, subpath: adopted.subpath, ref: adopted.ref, via: 'adopt' }
+  const adopted = Object.hasOwn(sources, skill.file) ? sources[skill.file]
+    : Object.hasOwn(sources, skill.skill.name) ? sources[skill.skill.name] : undefined
+  if (adopted && typeof adopted.url === 'string' && typeof adopted.subpath === 'string') return { kind: 'git', url: adopted.url, subpath: adopted.subpath, ref: adopted.ref, via: 'adopt' }
   const meta = skill.skill.metadata?.source
   if (typeof meta === 'string') {
     const spec = parseSourceSpec(meta)
@@ -178,7 +179,7 @@ export function redactUrl(url: string): string {
 
 /** The same, for a sentence that embeds a URL (git puts the remote in its stderr). */
 export function redactText(text: string): string {
-  return text.replace(/([a-z][a-z0-9+.-]*:\/\/)[^/@\s]+@/gi, '$1***@')
+  return text.replace(/[a-z][a-z0-9+.-]*:\/\/[^\s'"]+/gi, redactUrl)
 }
 
 export function redactProvenance(p: Provenance): Provenance {

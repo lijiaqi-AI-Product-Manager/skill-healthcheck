@@ -106,7 +106,8 @@ export function renderCheck(r: CheckResult, options: { all?: boolean } = {}): st
   const unknown = r.verdicts.filter((v) => v.provenance.kind === 'unknown').length
   const footer: string[] = []
   if (r.journalError) footer.push(c.yellow(t('r.journalOff', r.journalError)))
-  if (unknown) footer.push(c.dim(t('r.unknownSources', unknown)))
+  if (r.mode === 'local') footer.push(c.dim(t('r.localOnly')))
+  else if (unknown) footer.push(c.dim(t('r.unknownSources', unknown)))
   if (r.explain) footer.push(c.dim(r.explain.used ? t('explain.via', r.explain.provider, r.explain.model) : t('explain.none')))
   const attention = r.pluginFindings.length + Number(!host.ok)
   const empty = !total && !r.plugins?.plugins.length && !r.plugins?.bundles.length
@@ -187,6 +188,7 @@ export function checkJson(r: CheckResult) {
   return {
     // Bumped only for a breaking change to this shape; finding codes are append-only.
     schemaVersion: 1,
+    mode: r.mode,
     platform: { id: r.platform.id, profile: r.platform.profile, host: r.platform.host },
     plugins: r.plugins,
     skills: r.verdicts.map((v) => ({

@@ -24,6 +24,7 @@ export interface SkillVerdict {
 export type ExplainStatus = { used: true; provider: string; model: string } | { used: false }
 
 export interface CheckResult {
+  mode?: 'local' | 'offline' | 'online'
   platform: PlatformInfo
   inventory: Inventory
   newEvents: JournalEvent[]
@@ -41,6 +42,8 @@ export interface CheckResult {
 }
 
 export interface CheckOptions extends PlatformOptions {
+  /** Inspect local files without journal, session, Git or registry access. */
+  localOnly?: boolean
   offline?: boolean
   sessions?: boolean
   store?: Store
@@ -58,11 +61,12 @@ export function scanAndRecord(options: CheckOptions = {}) {
   const store = options.store ?? new Store()
   const platform = detectPlatform(options)
   const inventory = buildInventory(platform)
-  const newEvents = record(inventory, store)
+  const newEvents = options.localOnly ? [] : record(inventory, store)
   return { store, platform, inventory, newEvents }
 }
 
 export async function runCheck(options: CheckOptions = {}): Promise<CheckResult> {
+  if (options.localOnly) options = { ...options, sessions: false, offline: true, explain: false }
   const { store, platform, inventory, newEvents } = scanAndRecord(options)
   const sessions = options.sessions === false ? [] : loadSessions(platform.sessionSources, store)
   const timeline = catalogTimeline(sessions)
@@ -88,7 +92,7 @@ export async function runCheck(options: CheckOptions = {}): Promise<CheckResult>
       if (owner) grouped.get(owner)!.push(f)
     }
   }
-  const sources = store.readJsonFile<SourcesFile>(SOURCES_FILE) ?? {}
+  const sources = options.localOnly ? {} : store.readJsonFile<SourcesFile>(SOURCES_FILE) ?? {}
   // One git spawn per checkout, not per skill: every skill in the same repo shares a root.
   const repoCache: ProvenanceCache = new Map()
   const provenanceOf = (skill: InstalledSkill) => resolveProvenance(skill, platform, sources, repoCache)
@@ -102,7 +106,9 @@ export async function runCheck(options: CheckOptions = {}): Promise<CheckResult>
   })
 
   const verdicts = await mapLimit(inventory.active, 4, async (skill): Promise<SkillVerdict> => {
-    const provenance = await provenanceOf(skill)
+    const provenance: Provenance = options.localOnly
+      ? { kind: skill.root.bundled ? 'bundled' : 'unknown' }
+      : await provenanceOf(skill)
     const findings = grouped.get(skill)!
     let upstream: UpstreamResult | undefined
     if (provenance.kind === 'git') {
@@ -117,6 +123,7 @@ export async function runCheck(options: CheckOptions = {}): Promise<CheckResult>
   const explain = options.explain && !options.offline ? await explainVerdicts(verdicts, options, store) : undefined
   options.onProgress?.('')
   return {
+    mode: options.localOnly ? 'local' : options.offline ? 'offline' : 'online',
     platform,
     inventory,
     newEvents,

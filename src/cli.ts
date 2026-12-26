@@ -29,6 +29,7 @@ async function main(argv: string[]): Promise<number> {
       all: { type: 'boolean' },
       json: { type: 'boolean' },
       offline: { type: 'boolean' },
+      'local-only': { type: 'boolean' },
       'no-sessions': { type: 'boolean' },
       since: { type: 'string' },
       platform: { type: 'string' },
@@ -63,17 +64,22 @@ async function main(argv: string[]): Promise<number> {
     return 2
   }
   const platform = values.platform
+  if (values.profile !== undefined && (!values.profile || /[\\/\x00-\x1f]/.test(values.profile) || ['.', '..'].includes(values.profile))) {
+    throw new UsageError(t('cli.badProfile'))
+  }
   if (platform !== undefined && platform !== 'dsh' && platform !== 'generic') throw new UsageError(t('cli.unknownPlatform', platform))
   const options: CheckOptions = {
     cwd: values.cwd,
     platform,
     profile: values.profile,
     offline: values.offline,
+    localOnly: values['local-only'],
     sessions: !values['no-sessions'],
   }
   const since = values.since ? parseDate(values.since) : undefined
   const [command = 'check', ...rest] = positionals
 
+  if (values['local-only'] && (command !== 'check' || values.explain)) throw new UsageError(t('cli.localUsage'))
   const auditFlags = values.baseline !== undefined || values['fail-on'] !== undefined || values['new-only'] || values.sarif
   if (command === 'snapshot' || command === 'audit') {
     const dialect = (values.dialect ?? 'codex') as Dialect
@@ -178,7 +184,7 @@ async function main(argv: string[]): Promise<number> {
       const [name, spec] = rest
       if (!name || !spec) throw new UsageError(t('cli.adoptUsage'))
       const parsed = parseSourceSpec(spec)
-      if (!parsed || !isSafeGitUrl(parsed.url)) throw new UsageError(t('cli.badSource', spec))
+      if (!parsed || !isSafeGitUrl(parsed.url)) throw new UsageError(t('cli.badSource', redactUrl(spec)))
       const { store, inventory } = scanAndRecord(options)
       if (!inventory.active.some((s) => s.skill.name === name)) throw new UsageError(t('cli.noSuchSkill', name))
       const sources = store.readJsonFile<SourcesFile>(SOURCES_FILE) ?? {}
@@ -200,7 +206,7 @@ async function main(argv: string[]): Promise<number> {
 
 async function adoptRepo(spec: string, options: CheckOptions, force: boolean): Promise<number> {
   const parsed = parseSourceSpec(spec)
-  if (!parsed || !isSafeGitUrl(parsed.url)) throw new UsageError(t('cli.badSource', spec))
+  if (!parsed || !isSafeGitUrl(parsed.url)) throw new UsageError(t('cli.badSource', redactUrl(spec)))
   const { store, platform, inventory } = scanAndRecord(options)
   const sources = store.readJsonFile<SourcesFile>(SOURCES_FILE) ?? {}
   // Only skills we can't already trace, unless --force.
