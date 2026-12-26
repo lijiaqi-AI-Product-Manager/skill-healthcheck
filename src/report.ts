@@ -189,6 +189,7 @@ export function checkJson(r: CheckResult) {
       state: v.state,
       file: v.skill.file,
       source: v.skill.root.source,
+      agent: v.skill.root.agent ?? 'dsh',
       provenance: redactProvenance(v.provenance),
       upstream: v.upstream ? { state: v.upstream.state, ...('commit' in v.upstream ? { commit: v.upstream.commit } : {}) } : undefined,
       findings: v.findings,

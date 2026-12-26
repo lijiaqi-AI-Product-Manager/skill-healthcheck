@@ -66,19 +66,29 @@ export async function runCheck(options: CheckOptions = {}): Promise<CheckResult>
   const { store, platform, inventory, newEvents } = scanAndRecord(options)
   const sessions = options.sessions === false ? [] : loadSessions(platform.sessionSources, store)
   const timeline = catalogTimeline(sessions)
-  const local = localFindings(inventory)
-  const usage = usageFindings(inventory, sessions, timeline)
-  const sources = store.readJsonFile<SourcesFile>(SOURCES_FILE) ?? {}
-  // Group once instead of scanning every finding for every skill (O(skills x findings)).
-  const grouped = new Map<string, Finding[]>()
-  for (const finding of [...local, ...usage]) {
-    // `shadowed` and `dropped` describe other entries that share a name; they belong to
-    // orphanFindings, never to an active skill's own verdict.
-    if (finding.code === 'shadowed' || finding.code === 'dropped') continue
-    const list = grouped.get(finding.subject)
-    if (list) list.push(finding)
-    else grouped.set(finding.subject, [finding])
+  // A name is unique within an agent, not across installations. A nested folder
+  // or an unreadable root can also have the same label as a healthy skill.
+  const orphanFindings = localFindings({ ...inventory, active: [] })
+  const grouped = new Map<InstalledSkill, Finding[]>()
+  const byAgent = new Map<string, Map<string, InstalledSkill>>()
+  for (const skill of inventory.active) {
+    const agent = skill.root.agent ?? 'dsh'
+    if (!byAgent.has(agent)) byAgent.set(agent, new Map())
+    byAgent.get(agent)!.set(skill.skill.name, skill)
+    grouped.set(skill, [])
   }
+  for (const [agent, skills] of byAgent) {
+    const subset: Inventory = {
+      platform, active: [...skills.values()], shadowed: [], dropped: [], nested: [], unscanned: [], errors: [],
+    }
+    const evidence = sessions.filter(s => (s.format ?? 'dsh') === agent)
+    const history = evidence.length === sessions.length ? timeline : catalogTimeline(evidence)
+    for (const f of [...localFindings(subset), ...usageFindings(subset, evidence, history)]) {
+      const owner = skills.get(f.subject)
+      if (owner) grouped.get(owner)!.push(f)
+    }
+  }
+  const sources = store.readJsonFile<SourcesFile>(SOURCES_FILE) ?? {}
   // One git spawn per checkout, not per skill: every skill in the same repo shares a root.
   const repoCache: ProvenanceCache = new Map()
   const provenanceOf = (skill: InstalledSkill) => resolveProvenance(skill, platform, sources, repoCache)
@@ -93,7 +103,7 @@ export async function runCheck(options: CheckOptions = {}): Promise<CheckResult>
 
   const verdicts = await mapLimit(inventory.active, 4, async (skill): Promise<SkillVerdict> => {
     const provenance = await provenanceOf(skill)
-    const findings = [...(grouped.get(skill.skill.name) ?? [])]
+    const findings = grouped.get(skill)!
     let upstream: UpstreamResult | undefined
     if (provenance.kind === 'git') {
       upstream = await checker.check(skill, provenance)
@@ -102,8 +112,6 @@ export async function runCheck(options: CheckOptions = {}): Promise<CheckResult>
     return { skill, provenance, upstream, findings, state: verdictState(provenance, upstream, findings) }
   })
 
-  const activeNames = new Set(inventory.active.map((s) => s.skill.name))
-  const orphanFindings = local.filter((f) => f.code === 'dropped' || f.code === 'shadowed' || f.code === 'nested' || f.code === 'unscanned-root' || !activeNames.has(f.subject))
   if (!options.offline && platform.id === 'dsh') options.onProgress?.(t('progress.plugins'))
   const plugins = await checkPlugins(platform, { offline: options.offline })
   const explain = options.explain && !options.offline ? await explainVerdicts(verdicts, options, store) : undefined
