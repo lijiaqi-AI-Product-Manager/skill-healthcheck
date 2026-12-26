@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.0
+
+- Compare project-local skills with portable snapshots and optional CI thresholds. JSON and SARIF reports include relative paths and diagnostic codes.
+- Use `check --local-only` or the companion plugin's `localOnly` setting to skip sessions, saved history and upstream access.
+- Separate same-name skills and catalog changes across agents. Keep the last complete snapshot when a root is unreadable.
+- A broken host now fails the check. Journal-only writes fail visibly. The plugin and core package use the same exact release.
+- Bound registry lookups and report missing version evidence. Use the current provider SDK for opt-in explanations.
+- See the [audit guide](docs/audit.md) and [upgrade notes](docs/release.md).
+
 ## 1.1.1
 
 Correctness release from an external review of 1.1.0. Three of the fixes are about promises

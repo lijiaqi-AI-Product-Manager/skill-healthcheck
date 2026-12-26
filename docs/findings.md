@@ -4,12 +4,14 @@ Every finding in `skill-healthcheck --json` has a stable `code`, a `severity` (`
 
 `subject` is the skill or plugin name, except for `nested` (a path relative to its root), `scan-error` and `unscanned-root` (absolute paths).
 
+Project audits have separate JSON and SARIF formats. See [directory audits](audit.md). Normal check JSON adds `mode` and a per-skill `agent` without changing existing field names.
+
 ## Exit codes
 
 | Code | Meaning |
 |---|---|
 | `0` | Nothing is broken. Available upstream updates count as good: the tool cannot know whether a new description still triggers for you. |
-| `1` | A skill is `broken` (a local or usage finding at `critical` or `high`, or an orphan finding at `critical`/`high`), or a plugin is broken. |
+| `1` | A skill is `broken` (a local or usage finding at `critical` or `high`, or an orphan finding at `critical`/`high`), or the host or a plugin is broken. |
 | `2` | Usage error: unknown command, bad `--lang`/`--platform`, unparseable `--since`, or a Node version below `engines`. |
 | `3` | The tool itself failed (unexpected exception). CI can tell this apart from a real finding. |
 
@@ -88,6 +90,7 @@ Finding codes are append-only: a code is never renamed or removed within 1.x, an
 | Code | Severity | Meaning |
 |---|---|---|
 | `plugin-broken` | critical | Missing from `node_modules`, incompatible with this dsh, or deprecated |
+| `plugin-unknown` | medium | Registry or host information was insufficient to recommend an upgrade |
 | `plugin-exempted` | medium | Incompatible but running on a version exemption |
 
 These appear in the top-level `pluginFindings` array.

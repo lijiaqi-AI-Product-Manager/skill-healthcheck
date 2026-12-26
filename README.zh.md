@@ -60,6 +60,17 @@ why "为什么它现在不用中文回答我了" → 回复语言变了（不用
 
 输出语言跟随系统，`--lang zh` 或 `--lang en` 可以指定。（上面是 `npm run demo -- --lang zh` 的真实输出：两个技能来自本地 git 仓库，会话日志是合成的。）
 
+## 2.0 新增 · 在更新技能之前看清改动
+
+只检查本机安装情况，用 `skill-healthcheck check --local-only`。它不读取会话、不写历史、不联网。要对比两个版本，先在已确认的版本里生成清单，更新文件后再跑第二条命令。
+
+```sh
+skill-healthcheck snapshot .agents/skills > approved.json
+skill-healthcheck audit .agents/skills --baseline approved.json --fail-on warning
+```
+
+报告会分开列出触发条件、指令和脚本的改动。配合 `--json` 或 `--sarif` 可接入持续集成。另见[目录检查指南](docs/audit.md)和[升级说明](docs/release.md)。
+
 ## 安装
 
 需要 Node.js 22.19+ 和 git。不安装直接试：

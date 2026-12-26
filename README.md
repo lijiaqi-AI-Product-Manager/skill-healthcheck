@@ -62,6 +62,17 @@ Output follows your system language; `--lang zh` or `--lang en` picks one.
 
 (The output above is from a real `npm run demo` run: both skills come from local git repos, and the session log is synthetic.)
 
+## New in 2.0 · Review a skill update before installing it
+
+Use `skill-healthcheck check --local-only` for a quick check without sessions, history writes or network access. To compare two checkouts, capture the approved skills first, then run the audit after changing the files.
+
+```sh
+skill-healthcheck snapshot .agents/skills > approved.json
+skill-healthcheck audit .agents/skills --baseline approved.json --fail-on warning
+```
+
+The report separates script edits from changes to triggers and instructions. Add `--json` or `--sarif` for CI. The [audit guide](docs/audit.md) covers other hosts, thresholds and limits. See [migration notes](docs/release.md) for exit code changes and plugin settings.
+
 ## Install
 
 Requires Node.js 22.19+ and git. Try it without installing:
