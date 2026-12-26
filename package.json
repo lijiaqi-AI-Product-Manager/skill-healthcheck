@@ -1,7 +1,7 @@
 {
   "name": "skill-healthcheck",
-  "version": "1.1.1",
-  "description": "Find agent skills that silently stopped working: upstream description/name changes, deleted repos, shadowed or dropped skills, and when your agent's behavior changed.",
+  "version": "2.0.0",
+  "description": "Check installed agent skills, compare portable manifests, and flag risky changes in CI. Optional history and change attribution for Codex, Claude Code and DeepSeek Harness.",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -25,7 +25,9 @@
   "files": [
     "dist",
     "CHANGELOG.md",
-    "docs/findings.md"
+    "docs/findings.md",
+    "docs/release.md",
+    "docs/audit.md"
   ],
   "engines": {
     "node": ">=22.19"
@@ -36,7 +38,8 @@
     "prepare": "npm run build",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "demo": "npm run build && node demo/run.mjs"
+    "demo": "npm run build && node demo/run.mjs",
+    "smoke:pack": "node scripts/smoke-pack.mjs"
   },
   "keywords": [
     "agent-skills",
