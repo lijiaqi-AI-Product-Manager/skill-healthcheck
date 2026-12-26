@@ -255,6 +255,8 @@ const zh = {
   'progress.upstream': (n: number, url: string) => `正在检查上游（第 ${n} 个仓库）：${url}`,
   'progress.plugins': () => '正在检查插件版本…',
 
+  'plugin.cancelled': () => '已取消。',
+  'plugin.localOnly': () => '仅本地模式下可以使用 check、local 和 ls。',
   'plugin.command': () => '技能体检：哪些技能悄悄失效了、从什么时候开始（why <现象> 反查原因）',
   'explain.line': (text: string) => `↳ 解读：${text}`,
   'explain.none': () => '--explain：没有配置大模型（设置 ANTHROPIC_API_KEY、DEEPSEEK_API_KEY 或 SKILL_HEALTHCHECK_LLM_BASE_URL），已跳过',
@@ -510,6 +512,8 @@ Read-only: it never modifies or auto-updates anything. The journal lives in ~/.s
   'progress.upstream': (n, url) => `checking upstream (repo ${n}): ${url}`,
   'progress.plugins': () => 'checking plugin versions…',
 
+  'plugin.cancelled': () => 'Cancelled.',
+  'plugin.localOnly': () => 'Local-only mode supports check, local and ls.',
   'plugin.command': () => 'Skill checkup: which skills silently stopped working, and since when (why <symptom> to trace a cause)',
   'explain.line': (text) => `↳ in plain words: ${text}`,
   'explain.none': () => '--explain: no LLM configured (set ANTHROPIC_API_KEY, DEEPSEEK_API_KEY or SKILL_HEALTHCHECK_LLM_BASE_URL); skipped',

@@ -8,7 +8,7 @@
 // It never modifies skills and never upgrades anything.
 
 const DEBOUNCE_MS = 2000
-const USAGE = 'Usage: /skill-healthcheck [why <symptom> | log | ls]'
+const USAGE = 'Usage: /skill-healthcheck [local | why <symptom> | log | ls]'
 
 /**
  * @param {typeof import('skill-healthcheck')} core
@@ -20,7 +20,7 @@ export function createPlugin(core) {
 
   /**
    * @param {any} ctx cordis context
-   * @param {{ offline?: boolean, lang?: 'zh' | 'en' }} [config]
+   * @param {{ localOnly?: boolean, explain?: boolean, offline?: boolean, lang?: 'zh' | 'en' }} [config]
    */
   function apply(ctx, config = {}) {
     core.setColor(false)
@@ -28,23 +28,28 @@ export function createPlugin(core) {
     const logger = typeof ctx.logger === 'function' ? ctx.logger(name) : ctx.logger
     let lastCwd = process.cwd()
 
+    let disposed = false
     const recordNow = (cwd = lastCwd) => {
+      if (disposed || config.localOnly) return
       try {
-        core.scanAndRecord({ platform: 'dsh', cwd })
+        const { store } = core.scanAndRecord({ platform: 'dsh', cwd })
+        if (store.writeError) logger?.warn?.('skill-healthcheck: ' + store.writeError)
       } catch (error) {
         logger?.warn?.(`skill-healthcheck: recording failed: ${error instanceof Error ? error.message : String(error)}`)
       }
     }
 
     // Boot snapshot, off the startup path.
-    const bootTimer = setTimeout(() => recordNow(), 0)
+    const bootTimer = config.localOnly ? undefined : setTimeout(() => recordNow(), 0)
     let changeTimer
     ctx.on('skills/change', () => {
+      if (disposed || config.localOnly) return
       clearTimeout(changeTimer)
       changeTimer = setTimeout(() => recordNow(), DEBOUNCE_MS)
     })
     ctx.effect(function* () {
       yield () => {
+        disposed = true
         clearTimeout(bootTimer)
         clearTimeout(changeTimer)
       }
@@ -56,7 +61,7 @@ export function createPlugin(core) {
           definitionId: 'dsh-skill-healthcheck',
           name: 'skill-healthcheck',
           description: core.t('plugin.command'),
-          input: { hint: 'why <symptom> | log | ls' },
+          input: { hint: 'local | why <symptom> | log | ls' },
           handler: (invocation) => handle(ctx, invocation, config, (cwd) => (lastCwd = cwd)),
         })
       }, 'skill-healthcheck command')
@@ -64,16 +69,22 @@ export function createPlugin(core) {
   }
 
   async function handle(ctx, invocation, config, remember) {
+    const cancelled = { kind: 'error', text: core.t('plugin.cancelled') }
+    if (invocation.signal?.aborted) return cancelled
     const cwd = await workingDirectory(ctx, invocation)
+    if (invocation.signal?.aborted) return cancelled
     remember(cwd)
     const input = String(invocation.rawInput ?? '').trim()
     const [sub = 'check', ...rest] = input.split(/\s+/).filter(Boolean)
-    const options = { platform: 'dsh', cwd, offline: config.offline === true, explain: config.explain === true }
+    const localOnly = config.localOnly === true || sub === 'local'
+    if (localOnly && !['ls', 'check', 'local'].includes(sub)) return { kind: 'error', text: core.t('plugin.localOnly') }
+    const options = { platform: 'dsh', cwd, localOnly, offline: localOnly || config.offline === true, explain: !localOnly && config.explain === true }
     try {
       switch (sub) {
+        case 'local':
         case 'check': {
           const result = await core.runCheck(options)
-          return ok(core.renderCheck(result))
+          return invocation.signal?.aborted ? cancelled : ok(core.renderCheck(result))
         }
         case 'why': {
           const symptom = rest.join(' ')
@@ -81,7 +92,8 @@ export function createPlugin(core) {
           const { store, platform, inventory } = core.scanAndRecord(options)
           const sessions = core.loadSessions(platform.sessionSources, store)
           const result = core.why({ symptom, inventory, journal: store.readJournal(), store, sessions, timeline: core.catalogTimeline(sessions) })
-          if (options.explain && !options.offline) await core.explainWhy(result, symptom, true, store)
+          if (options.explain && !options.offline) await core.explainWhy(result, true, store)
+          if (invocation.signal?.aborted) return cancelled
           return ok(core.renderWhy(result, symptom))
         }
         case 'log': {
@@ -96,7 +108,7 @@ export function createPlugin(core) {
           return { kind: 'error', text: USAGE }
       }
     } catch (error) {
-      if (invocation.signal?.aborted) return { kind: 'error', text: 'Cancelled.' }
+      if (invocation.signal?.aborted) return cancelled
       return { kind: 'error', text: `skill-healthcheck failed: ${error instanceof Error ? error.message : String(error)}` }
     }
   }
@@ -119,5 +131,6 @@ async function workingDirectory(ctx, invocation) {
 
 /** Monospace block: the report is column-aligned. */
 function ok(text) {
-  return { kind: 'success', text: '```text\n' + text + '\n```' }
+  const fence = '`'.repeat(Math.max(3, ...Array.from(text.matchAll(/`+/g), match => match[0].length + 1)))
+  return { kind: 'success', text: fence + 'text\n' + text + '\n' + fence }
 }
