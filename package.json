@@ -49,16 +49,16 @@
     "healthcheck"
   ],
   "dependencies": {
-    "semver": "^7.8.5",
+    "semver": "^7.8.6",
     "yaml": "^2.8.1"
   },
   "optionalDependencies": {
-    "@anthropic-ai/sdk": "^0.136.0"
+    "@anthropic-ai/sdk": "^1.25.0"
   },
   "devDependencies": {
-    "@types/node": "^22.18.0",
+    "@types/node": "^22.20.8",
     "@types/semver": "^7.8.0",
     "typescript": "^5.9.2",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   }
 }

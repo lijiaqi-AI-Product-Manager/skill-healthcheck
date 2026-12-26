@@ -44,6 +44,7 @@ describe('provider selection', () => {
 
   it('returns nothing without credentials', () => {
     expect(resolveProvider({})).toBeUndefined()
+    expect(resolveProvider({ SKILL_HEALTHCHECK_LLM: 'anthropic' })).toBeUndefined()
     expect(resolveProvider({ SKILL_HEALTHCHECK_LLM: 'deepseek' })).toBeUndefined()
   })
 })
@@ -152,11 +153,20 @@ describe('provider wire formats', () => {
     expect(await provider.complete('sys', 'user')).toBe('It stops triggering for Chinese writing.')
     const req = seen[0]!
     expect(req.path).toMatch(/^\/v1\/messages/)
-    expect(req.headers['x-api-key']).toBe('test-key')
+    expect(req.headers.authorization).toBe('Bearer test-key')
+    expect(req.headers['x-api-key']).toBeUndefined()
     expect(String(req.headers['anthropic-beta'])).toContain('server-side-fallback-2026-07-01')
     expect(req.body).toMatchObject({ model: 'claude-opus-5-5', output_config: { effort: 'low' }, fallbacks: 'default', system: 'sys' })
     expect(req.body.temperature).toBeUndefined()
     expect(req.body.thinking).toBeUndefined()
+  })
+
+  it('sends only the selected explicit provider credential to a local test endpoint', async () => {
+    const { url, seen } = await listen(() => ({ id: 'm', type: 'message', role: 'assistant', content: [], stop_reason: 'end_turn' }))
+    const provider = resolveProvider({ ANTHROPIC_AUTH_TOKEN: 'fixture', ANTHROPIC_BASE_URL: url })!
+    await provider.complete('system', 'input')
+    expect(seen[0]?.headers.authorization).toBe('Bearer fixture')
+    expect(seen[0]?.headers['x-api-key']).toBeUndefined()
   })
 
   it('Claude: a refusal yields no explanation', async () => {
