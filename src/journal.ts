@@ -92,7 +92,7 @@ export class Store {
 
   readPartition(key: string): Snapshot | undefined {
     const snap = readJson<Snapshot>(this.partitionFile(key))
-    if (snap || key === 'user') {
+    if (snap || key === 'user' || key.startsWith('scope:')) {
       // Before partitions existed, snapshot.json held project skills too; keep those out of "user".
       if (snap && key === 'user') snap.skills = Object.fromEntries(Object.entries(snap.skills).filter(([, s]) => !s.source.startsWith('project-')))
       return snap
@@ -137,6 +137,7 @@ export class Store {
   }
 
   getBlob(sha: string): string | undefined {
+    if (!/^[0-9a-f]{64}$/.test(sha)) return undefined
     try {
       return readFileSync(join(this.dir, 'blobs', `${sha}.md`), 'utf8')
     } catch {
@@ -172,7 +173,7 @@ function writeAtomic(file: string, content: string) {
 
 export function stateOf(entry: SkillEntry, status: SkillState['status'], store: Store): SkillState {
   const sha = store.putBlob(entry.raw)
-  const scripts: Record<string, string> = {}
+  const scripts: Record<string, string> = Object.create(null)
   for (const rel of listScripts(entry)) {
     try {
       scripts[rel] = gitBlobSha(readFileSync(join(entry.dir, 'scripts', rel)))
@@ -232,11 +233,26 @@ export function diffSnapshots(prev: Snapshot | undefined, cur: Snapshot, origin:
   const clamp = (t: number) => Math.min(Math.max(t, prev.t), now)
   const removedKeys = Object.keys(prev.skills).filter((k) => !cur.skills[k])
   const addedKeys = Object.keys(cur.skills).filter((k) => !prev.skills[k])
+  // Pair exact content before weaker name matches. Index both passes to
+  // keep large directory reorganizations linear, including repeated names.
   const movedFrom = new Map<string, string>()
-  for (const added of addedKeys) {
-    const a = cur.skills[added]!
-    const match = removedKeys.find((r) => !movedFrom.has(r) && (prev.skills[r]!.sha === a.sha || prev.skills[r]!.name === a.name))
-    if (match) movedFrom.set(match, added)
+  const matched = new Set<string>()
+  for (const field of ['sha', 'name'] as const) {
+    const candidates = new Map<string, string[]>()
+    for (const key of removedKeys) {
+      if (movedFrom.has(key)) continue
+      const value = prev.skills[key]![field]
+      if (!candidates.has(value)) candidates.set(value, [])
+      candidates.get(value)!.push(key)
+    }
+    for (const added of addedKeys) {
+      if (matched.has(added)) continue
+      const match = candidates.get(cur.skills[added]![field])?.pop()
+      if (match !== undefined) {
+        matched.add(added)
+        movedFrom.set(match, added)
+      }
+    }
   }
   for (const [from, to] of movedFrom) {
     const before = prev.skills[from]!
@@ -273,9 +289,9 @@ export function diffStates(before: SkillState, after: SkillState): StateDiff {
   if (before.name !== after.name) diff.nameChanged = { from: before.name, to: after.name }
   if ((before.description ?? '') !== (after.description ?? '')) diff.descriptionChanged = true
   if (before.bodyChars !== after.bodyChars) diff.bodyDelta = after.bodyChars - before.bodyChars
-  const added = Object.keys(after.scripts).filter((f) => !(f in before.scripts))
-  const removed = Object.keys(before.scripts).filter((f) => !(f in after.scripts))
-  const changed = Object.keys(after.scripts).filter((f) => f in before.scripts && before.scripts[f] !== after.scripts[f])
+  const added = Object.keys(after.scripts).filter((f) => !Object.hasOwn(before.scripts, f))
+  const removed = Object.keys(before.scripts).filter((f) => !Object.hasOwn(after.scripts, f))
+  const changed = Object.keys(after.scripts).filter((f) => Object.hasOwn(before.scripts, f) && before.scripts[f] !== after.scripts[f])
   if (added.length) diff.scriptsAdded = added
   if (removed.length) diff.scriptsRemoved = removed
   if (changed.length) diff.scriptsChanged = changed
@@ -299,18 +315,34 @@ export function partitionKey(source: string, projectRoot: string): string {
 export function record(inventory: Inventory, store = new Store(), origin: JournalEvent['origin'] = 'scan'): JournalEvent[] {
   const events: JournalEvent[] = []
   try {
+    if (inventory.errors.length) {
+      store.writeError = t('journal.incomplete')
+      return []
+    }
     const cur = snapshotOf(inventory, store)
+    const { id, profile, cwd, projectRoot } = inventory.platform
+    // An agent/profile switch and a narrower project scan change visibility,
+    // not installation state. Keep the v1 files as a migration source.
+    const pending = new Map<string, Snapshot>()
     const projectKey = partitionKey('project-', inventory.platform.projectRoot)
     for (const key of ['user', projectKey]) {
       const skills = Object.fromEntries(Object.entries(cur.skills).filter(([, s]) => partitionKey(s.source, inventory.platform.projectRoot) === key))
       const part: Snapshot = { ...cur, skills }
-      const prev = store.readPartition(key)
+      const narrow = id === 'generic' && key !== 'user' && cwd !== projectRoot
+      const scope = 'scope:' + JSON.stringify([id, profile ?? '', key, narrow ? cwd : ''])
+      let prev = store.readPartition(scope)
+      if (!prev && !narrow) {
+        const legacy = store.readPartition(key)
+        if (legacy?.platform === id) prev = legacy
+      }
       // Nothing recorded for this project yet and nothing here: don't create empty partitions.
       if (!prev && key !== 'user' && Object.keys(skills).length === 0) continue
       events.push(...diffSnapshots(prev, part, origin))
-      store.writePartition(key, part)
+      pending.set(scope, part)
     }
+    // Do not acknowledge an event by advancing the baseline if appending fails.
     store.append(events.sort((a, b) => a.t - b.t))
+    for (const [scope, part] of pending) store.writePartition(scope, part)
   } catch (error) {
     // A health check must still report when it cannot write its own history (a read-only
     // HOME in CI, for example). The caller shows the failure instead of exiting 3.

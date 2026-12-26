@@ -1,0 +1,55 @@
+import { getLang } from './i18n.js'
+import { safeText } from './report.js'
+import type { AuditFinding, AuditReport } from './audit.js'
+
+const advice: Record<string, [string, string]> = {
+  'empty-scan': ['没有发现技能，检查目录和宿主类型。', 'No skills found. Check the root and dialect.'],
+  'name-changed': ['名称有变，核对调用入口。', 'Check references to the renamed skill.'],
+  'catalog-changed': ['核对触发描述和调用权限。', 'Review the trigger and invocation policy.'],
+  'instructions-changed': ['检查指令或元数据的改动。', 'Review instruction or metadata edits.'],
+  'script-changed': ['复核脚本行为和权限。', 'Review script behavior and permissions.'],
+  'script-added': ['执行前先审核新增脚本。', 'Review the added script before running it.'],
+  'script-removed': ['检查是否仍有指令依赖已删脚本。', 'Check references to the removed script.'],
+  'skill-added': ['核对新技能的职责和触发条件。', 'Review the new skill and its trigger.'],
+  'skill-removed': ['确认删除是否符合预期。', 'Confirm this removal is intended.'],
+  'duplicate-name': ['同一宿主下名称重复，核对优先级。', 'Check precedence for duplicate names.'],
+  'manual-only': ['仅允许手动调用。', 'Manual invocation only.'],
+  hidden: ['目录隐藏，检查宿主的扫描范围。', 'Check whether hidden directories are scanned.'],
+  nested: ['目录层级超出宿主的扫描范围。', 'Move the skill within the host scan depth.'],
+}
+
+function explanation(f: AuditFinding) {
+  const pair = advice[f.code] ?? ['按宿主规则检查技能声明。', 'Review the skill header against the host rules.']
+  return pair[getLang() === 'zh' ? 0 : 1]
+}
+
+export function auditText(report: AuditReport): string {
+  const zh = getLang() === 'zh'
+  const summary = zh ? `技能 ${report.count} 项，发现 ${report.findings.length} 项提示` : `${report.count} skills, ${report.findings.length} findings`
+  const counts = report.compared ? `  +${report.added}  ~${report.changed}  -${report.removed}` : ''
+  const lines = report.findings.map(f => {
+    const previous = f.existing ? zh ? ' (已有)' : ' (existing)' : ''
+    const path = safeText(f.file + (f.script ? ' → scripts/' + f.script : ''))
+    return `[${f.level}] ${path}  ${f.code}${previous}  ${explanation(f)}`
+  })
+  return [report.dialect + ' · ' + summary + counts, ...lines].join('\n')
+}
+
+export function auditSarif(report: AuditReport) {
+  return {
+    version: '2.1.0',
+    $schema: 'https://json.schemastore.org/sarif-2.1.0.json',
+    runs: [{
+      tool: { driver: { name: 'skill-healthcheck' } },
+      results: report.findings.map(f => ({
+        ruleId: f.code,
+        level: f.level,
+        message: { text: explanation(f) + (f.script ? ' (scripts/' + safeText(f.script) + ')' : '') },
+        ...(report.compared ? { baselineState: f.existing ? 'unchanged' : 'new' } : {}),
+        ...(f.file === '.' ? {} : { locations: [{ physicalLocation: {
+          artifactLocation: { uri: f.file.split('/').map(encodeURIComponent).join('/') },
+        } }] }),
+      })),
+    }],
+  }
+}

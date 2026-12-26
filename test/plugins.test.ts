@@ -78,3 +78,31 @@ describe('isSafeNpmSpec', () => {
     expect(isSafeNpmSpec(spec)).toBe(ok)
   })
 })
+
+describe('registry uncertainty and resource limits', () => {
+  it('never treats unavailable manifests or malformed versions as compatible', async () => {
+    const platform = profileWith({ a: { pkg: { version: '1.0.0' } }, b: { pkg: { version: 'broken' } } })
+    const report = await checkPlugins(platform, { view: fakeRegistry({ a: { version: '1.0.0', 'dist-tags': { latest: '2.0.0' } } }) })
+    expect(report?.plugins.map(p => p.state)).toEqual(['unknown', 'broken'])
+    expect(pluginFindings(report).map(p => p.code)).toEqual(['plugin-unknown', 'plugin-broken'])
+  })
+  it('isolates failed lookups, bounds simultaneous registry work, keeps dependency order', async () => {
+    const names = Array.from({ length: 13 }, (_, i) => 'plugin-' + i)
+    const platform = profileWith(Object.fromEntries(names.map(name => [name, { pkg: { version: '1.0.0' } }])))
+    let active = 0, peak = 0
+    const report = await checkPlugins(platform, { view: async name => {
+      peak = Math.max(peak, ++active)
+      await new Promise(resolve => setTimeout(resolve, 2))
+      active--
+      if (name === names[1]) throw new Error('offline')
+      return { version: '1.1.0' }
+    } })
+    expect(peak).toBe(4)
+    expect(report?.plugins.map(p => p.name)).toEqual(names)
+    expect(report?.plugins.filter(p => p.state === 'upgradable')).toHaveLength(12)
+    expect(report?.plugins[1]?.state).toBe('unknown')
+  })
+  it('rejects option-shaped package names', () => {
+    expect(isSafeNpmSpec('--help')).toBe(false)
+  })
+})

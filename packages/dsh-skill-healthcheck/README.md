@@ -61,3 +61,12 @@ Optional, in your profile's `cordis.patch.yml`:
 ## License
 
 MIT
+
+## Choosing what to record in 2.0
+
+Run `/skill-healthcheck local` to inspect installed skills without reading sessions,
+writing history or fetching upstreams for that command. The startup recorder runs
+independently. Set the plugin option `localOnly: true` and reload the plugin to
+disable startup and change recording too. With this setting only `check`, `local`
+and `ls` are available. Existing history stays on disk. Use `offline: true` instead
+to keep the local journal and session analysis while skipping network calls.

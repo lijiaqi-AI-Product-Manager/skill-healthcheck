@@ -55,7 +55,8 @@ export function resolveProvider(env: NodeJS.ProcessEnv = process.env): Provider 
           : undefined)
   switch (pick) {
     case 'anthropic':
-      return anthropicProvider(model ?? 'claude-opus-5-5')
+      if (!env.ANTHROPIC_API_KEY && !env.ANTHROPIC_AUTH_TOKEN) return undefined
+      return anthropicProvider(model ?? 'claude-opus-5-5', env)
     case 'deepseek':
       if (!env.DEEPSEEK_API_KEY) return undefined
       return openAiCompatible('deepseek', env.DEEPSEEK_BASE_URL ?? 'https://api.deepseek.com', env.DEEPSEEK_API_KEY, model ?? 'deepseek-chat')
@@ -67,14 +68,19 @@ export function resolveProvider(env: NodeJS.ProcessEnv = process.env): Provider 
   }
 }
 
-function anthropicProvider(model: string): Provider {
+function anthropicProvider(model: string, env: NodeJS.ProcessEnv): Provider {
   return {
     id: 'anthropic',
     model,
     async complete(system, user) {
       // Loaded lazily: users who never pass --explain never load the SDK.
       const { default: Anthropic } = await import('@anthropic-ai/sdk')
-      const client = new Anthropic({ timeout: TIMEOUT_MS, maxRetries: 1 })
+      const client = new Anthropic({
+        apiKey: env.ANTHROPIC_API_KEY || null,
+        authToken: env.ANTHROPIC_API_KEY ? null : env.ANTHROPIC_AUTH_TOKEN || null,
+        baseURL: env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com',
+        timeout: TIMEOUT_MS, maxRetries: 1,
+      })
       try {
         const response = await client.beta.messages.create({
           model,

@@ -1,38 +1,96 @@
-# Publishes both packages to npm when a version tag (v1.0.0, …) is pushed.
-# Needs a repository secret NPM_TOKEN (an npm automation token with publish rights).
 name: release
-
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: read
-  id-token: write # npm provenance
 
 jobs:
-  publish:
+  build:
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: npm test
+      - name: Check release versions
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          test "$tag" = "$(node -p "require('./package.json').version")"
+          test "$tag" = "$(node -p "require('./packages/dsh-skill-healthcheck/package.json').version")"
+          test "$tag" = "$(node -p "require('./packages/dsh-skill-healthcheck/package.json').dependencies['skill-healthcheck']")"
+      - name: Pack, install and exercise both tarballs
+        run: |
+          mkdir release
+          npm pack --ignore-scripts --pack-destination release
+          npm pack ./packages/dsh-skill-healthcheck --ignore-scripts --pack-destination release
+          node scripts/smoke-pack.mjs release
+          cp docs/release.md release/
+          cd release
+          sha256sum ./*.tgz > SHA256SUMS
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: release
+          path: release
+
+  github:
+    permissions:
+      contents: write
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: release
+      - name: Publish verified archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c SHA256SUMS
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release exists. Existing assets left intact."
+          else
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --title "skill-healthcheck $GITHUB_REF_NAME" --notes-file release.md ./*.tgz SHA256SUMS
+          fi
+
+  publish:
+    permissions:
+      contents: read
+      id-token: write
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - run: npm test
-      - name: Tag matches package versions
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: release
+      - name: Publish exactly the tested builds
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
-          tag="${GITHUB_REF_NAME#v}"
-          core=$(node -p "require('./package.json').version")
-          plugin=$(node -p "require('./packages/dsh-skill-healthcheck/package.json').version")
-          test "$tag" = "$core" && test "$tag" = "$plugin" || { echo "tag $tag, core $core, plugin $plugin"; exit 1; }
-      - run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-      - run: npm publish --provenance --access public
-        working-directory: packages/dsh-skill-healthcheck
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          sha256sum -c SHA256SUMS
+          version="${GITHUB_REF_NAME#v}"
+          for name in skill-healthcheck dsh-skill-healthcheck; do
+            file="$name-$version.tgz"
+            if remote=$(npm view "$name@$version" dist.integrity 2>/dev/null); then
+              test "$remote" = "sha512-$(openssl dgst -sha512 -binary "$file" | openssl base64 -A)"
+            else
+              npm publish "./$file" --provenance --access public --ignore-scripts
+            fi
+          done

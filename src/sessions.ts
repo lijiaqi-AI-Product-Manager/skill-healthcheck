@@ -445,7 +445,7 @@ export interface CatalogTimeline {
 
 /** What the model was shown over time, per skill name. */
 export function catalogTimeline(sessions: SessionSummary[]): CatalogTimeline {
-  const catalogs = sessions.flatMap((s) => s.catalogs).sort((a, b) => a.t - b.t)
+  const catalogs = sessions.flatMap((s) => s.catalogs.map(c => ({ ...c, format: s.format ?? 'dsh' }))).sort((a, b) => a.t - b.t)
   const firstSeen = new Map<string, number>()
   const lastSeen = new Map<string, number>()
   const latest = new Map<string, string>()
@@ -457,13 +457,14 @@ export function catalogTimeline(sessions: SessionSummary[]): CatalogTimeline {
       const { name } = entry
       if (!firstSeen.has(name)) firstSeen.set(name, catalog.t)
       lastSeen.set(name, catalog.t)
-      const prev = latestEntry.get(name)
+      const key = catalog.format + ':' + name
+      const prev = latestEntry.get(key)
       if (prev && entryChanged(prev, entry)) {
-        changes.push({ name, t: catalog.t, prevT: latestAt.get(name) ?? catalog.t, from: prev.description, to: entry.description })
+        changes.push({ name, t: catalog.t, prevT: latestAt.get(key) ?? catalog.t, from: prev.description, to: entry.description })
       }
-      latestEntry.set(name, entry.description || !prev ? entry : { ...entry, description: prev.description })
+      latestEntry.set(key, entry.description || !prev ? entry : { ...entry, description: prev.description })
       if (entry.description) latest.set(name, entry.description)
-      latestAt.set(name, catalog.t)
+      latestAt.set(key, catalog.t)
     }
   }
   return { firstSeen, lastSeen, latest, changes }

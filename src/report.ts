@@ -57,10 +57,11 @@ export function renderCheck(r: CheckResult, options: { all?: boolean } = {}): st
     const ps = r.plugins.plugins
     const broken = ps.filter((p) => p.state === 'broken').length
     upgradable = ps.filter((p) => p.state === 'upgradable').length
-    const ok = ps.length - broken - upgradable
+    const ok = ps.filter(p => p.state === 'ok').length
+    const unknown = ps.filter(p => p.state === 'unknown').length
     const tail = r.plugins.checkedRegistry || ps.length === 0 ? '' : c.dim(t('r.offlinePlugins'))
     const bundles = r.plugins.bundles.length ? c.dim(t('r.bundles', r.plugins.bundles.length)) : ''
-    lines.push(`${label('r.plugins')}${t('r.pluginCounts', ps.length, ok, colorCount(upgradable, c.cyan), colorCount(broken, c.red))}${tail}${bundles}`)
+    lines.push(`${label('r.plugins')}${t('r.pluginCounts', ps.length, ok, colorCount(upgradable, c.cyan), colorCount(broken, c.red))}${unknown ? t('r.unverified', unknown) : ''}${tail}${bundles}`)
     for (const f of r.pluginFindings) items.push({ rank: severityRank(f.severity), line: itemLine(f.severity === 'critical' ? c.red('✗') : c.yellow('!'), f.subject, f.message) })
     for (const p of ps.filter((p) => p.state === 'upgradable')) items.push({ rank: 3, line: itemLine(c.cyan('↑'), p.name, `${p.version} → ${p.latest}`) })
   } else if (r.platform.id === 'dsh') {
@@ -92,7 +93,7 @@ export function renderCheck(r: CheckResult, options: { all?: boolean } = {}): st
     const evidence = v.findings.find((f) => f.area === 'usage')
     items.push({
       rank: severityRank(worst.severity) - (v.state === 'broken' ? 0.5 : 0),
-      line: itemLine(symbol, v.skill.skill.name, worst.message) + tag,
+      line: itemLine(symbol, v.skill.skill.name, worst.message) + tag + (v.skill.root.agent ? c.dim(' · ' + v.skill.root.agent) : ''),
       evidence: evidence ? t('r.evidence', v.skill.skill.name, evidence.message) : undefined,
       extra: v.explanation ? c.dim(`${INDENT}  ${t('explain.line', v.explanation)}`) : undefined,
     })
@@ -105,9 +106,14 @@ export function renderCheck(r: CheckResult, options: { all?: boolean } = {}): st
   const unknown = r.verdicts.filter((v) => v.provenance.kind === 'unknown').length
   const footer: string[] = []
   if (r.journalError) footer.push(c.yellow(t('r.journalOff', r.journalError)))
-  if (unknown) footer.push(c.dim(t('r.unknownSources', unknown)))
+  if (r.mode === 'local') footer.push(c.dim(t('r.localOnly')))
+  else if (unknown) footer.push(c.dim(t('r.unknownSources', unknown)))
   if (r.explain) footer.push(c.dim(r.explain.used ? t('explain.via', r.explain.provider, r.explain.model) : t('explain.none')))
-  footer.push(conclusion(upgradable, counts.update + counts.broken))
+  const attention = r.pluginFindings.length + Number(!host.ok)
+  const empty = !total && !r.plugins?.plugins.length && !r.plugins?.bundles.length
+  if (attention) footer.push(c.yellow(t('r.reviewHost', attention)))
+  if (upgradable || counts.update || counts.broken) footer.push(conclusion(upgradable, counts.update + counts.broken))
+  else if (!attention) footer.push(empty ? t('r.empty') : r.journalError || notChecked ? t('r.partial') : conclusion(0, 0))
 
   items.sort((a, b) => a.rank - b.rank)
   const evidence = items.find((i) => i.evidence)?.evidence
@@ -149,7 +155,7 @@ function areaRank(f: Finding): number {
 export function safeText(s: string): string {
   return s
     .replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '') // ANSI escape sequences
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g, '') // C0/C1 controls except \t
+    .replace(/[\u0000-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069]/g, ' ')
 }
 
 function itemLine(symbol: string, subject: string, message: string): string {
@@ -182,6 +188,7 @@ export function checkJson(r: CheckResult) {
   return {
     // Bumped only for a breaking change to this shape; finding codes are append-only.
     schemaVersion: 1,
+    mode: r.mode,
     platform: { id: r.platform.id, profile: r.platform.profile, host: r.platform.host },
     plugins: r.plugins,
     skills: r.verdicts.map((v) => ({
@@ -189,6 +196,7 @@ export function checkJson(r: CheckResult) {
       state: v.state,
       file: v.skill.file,
       source: v.skill.root.source,
+      agent: v.skill.root.agent ?? 'dsh',
       provenance: redactProvenance(v.provenance),
       upstream: v.upstream ? { state: v.upstream.state, ...('commit' in v.upstream ? { commit: v.upstream.commit } : {}) } : undefined,
       findings: v.findings,

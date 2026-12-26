@@ -98,6 +98,12 @@ const zh = {
   'plugin.deprecated': (msg: string) => `已被作者弃用：${msg}`,
   'plugin.stale': () => '超过一年没有发布新版本，且与当前 dsh 不兼容',
   'plugin.latestIncompatible': (latest: string, req: string) => `${latest} 也不兼容当前 dsh（${req}）`,
+  'plugin.versionInvalid': () => '插件版本不可用。',
+  'plugin.incomplete': () => '无法确认最新版本的兼容性。',
+  'r.unverified': (n: number) => ' · ' + n + ' 未确认',
+  'r.reviewHost': (n: number) => '请核对宿主或插件提示，共' + n,
+  'r.empty': () => '没有发现技能或插件，检查目录和宿主设置。',
+  'r.partial': () => '本地检查未发现阻断项，部分证据未能核实。',
   'plugin.broken': () => '失效',
 
   // check report
@@ -157,6 +163,7 @@ const zh = {
   'log.scriptsAdded': (files: string) => `新增脚本 ${files}`,
   'log.scriptsChanged': (files: string) => `脚本改动 ${files}`,
   'log.join': () => '；',
+  'journal.incomplete': () => '扫描不完整，保留上一次完整记录。',
   'journal.baselineNote': () => '首次记录时已存在，时间取自文件时间',
   'journal.removedNote': () => '删除时间介于上次记录和本次之间',
 
@@ -198,9 +205,15 @@ const zh = {
                                      登记单个技能来源：github:owner/repo/path、GitHub 链接或 <git-url>#<path>
   skill-healthcheck record           只记录一次快照，不输出（给钩子/定时任务用）
 
+  只读目录清单和变更检查，默认 codex。不会读取会话或更新历史。
+  skill-healthcheck snapshot <dir> [--dialect codex|claude-code|dsh]
+  skill-healthcheck audit <dir> [--dialect ...] [--baseline <file>] [--new-only]
+                          [--fail-on error|warning|note|never] [--json|--sarif]
+
 选项
   --all            展开所有条目和详情
   --json           机器可读输出
+  --local-only     仅检查本地安装，不读取会话、不联网、不写历史。
   --offline        不联网（不查上游、不查 npm）
   --no-sessions    不读会话日志
   --since <日期>   log/why 的起始时间，如 2026-10-01
@@ -216,7 +229,12 @@ const zh = {
 退出码：0 正常，1 有失效项，2 用法错误，3 工具自身出错。
 它只读你的技能和配置，从不修改、从不自动更新。记录保存在 ~/.skill-healthcheck/。`,
   'cli.unknownPlatform': (p: string) => `未知平台：${p}`,
+  'cli.localUsage': () => '--local-only 仅适用于 check，无法与 --explain 同用。',
+  'cli.badProfile': () => '请使用单个配置名称。',
+  'r.localOnly': () => '仅检查本地安装，不读取会话、不联网、不写历史。',
   'cli.unknownLang': (l: string) => `不支持的语言：${l}（可选 zh、en）`,
+  'cli.auditUsage': () => '请指定一个技能目录，基线和输出选项见 --help。',
+  'cli.badBaseline': () => '基线不可读、格式不正确或宿主类型不一致。',
   'cli.unknownCommand': (cmd: string) => `未知命令：${cmd}`,
   'cli.whyUsage': () => '用法：skill-healthcheck why "<现象>" 或 --since <日期>',
   'cli.adoptUsage': () => '用法：skill-healthcheck adopt <name> <来源>  或  skill-healthcheck adopt --repo <仓库>',
@@ -237,6 +255,8 @@ const zh = {
   'progress.upstream': (n: number, url: string) => `正在检查上游（第 ${n} 个仓库）：${url}`,
   'progress.plugins': () => '正在检查插件版本…',
 
+  'plugin.cancelled': () => '已取消。',
+  'plugin.localOnly': () => '仅本地模式下可以使用 check、local 和 ls。',
   'plugin.command': () => '技能体检：哪些技能悄悄失效了、从什么时候开始（why <现象> 反查原因）',
   'explain.line': (text: string) => `↳ 解读：${text}`,
   'explain.none': () => '--explain：没有配置大模型（设置 ANTHROPIC_API_KEY、DEEPSEEK_API_KEY 或 SKILL_HEALTHCHECK_LLM_BASE_URL），已跳过',
@@ -339,6 +359,12 @@ const en: Catalog = {
   'plugin.deprecated': (msg) => `deprecated by its author: ${msg}`,
   'plugin.stale': () => 'no release in over a year, and incompatible with this dsh',
   'plugin.latestIncompatible': (latest, req) => `${latest} doesn't support this dsh either (${req})`,
+  'plugin.versionInvalid': () => 'Invalid installed version.',
+  'plugin.incomplete': () => 'Latest compatibility unconfirmed.',
+  'r.unverified': (n: number) => ' · ' + n + ' unknown',
+  'r.reviewHost': (n: number) => 'Host or plugin findings to review: ' + n,
+  'r.empty': () => 'No skills or plugins found. Check the roots and host.',
+  'r.partial': () => 'No local blockers detected. Some evidence is unavailable.',
   'plugin.broken': () => 'broken',
 
   'r.header': (label, profile, when) => `skill-healthcheck · ${label}${profile} · ${when}`,
@@ -395,6 +421,7 @@ const en: Catalog = {
   'log.scriptsAdded': (files) => `new scripts ${files}`,
   'log.scriptsChanged': (files) => `scripts changed ${files}`,
   'log.join': () => '; ',
+  'journal.incomplete': () => 'Incomplete scan. Kept the last complete snapshot.',
   'journal.baselineNote': () => 'already present at the first run; time taken from the file',
   'journal.removedNote': () => 'removed some time between the previous run and this one',
 
@@ -434,9 +461,15 @@ Usage
                                      register one skill's source: github:owner/repo/path, a GitHub URL, or <git-url>#<path>
   skill-healthcheck record           record a snapshot silently (for hooks and schedulers)
 
+  Read a skills root without sessions or journal writes. Default dialect is codex.
+  skill-healthcheck snapshot <dir> [--dialect codex|claude-code|dsh]
+  skill-healthcheck audit <dir> [--dialect ...] [--baseline <file>] [--new-only]
+                          [--fail-on error|warning|note|never] [--json|--sarif]
+
 Options
   --all            show every item and its details
   --json           machine-readable output
+  --local-only     Local installation only. No sessions, network, Git or history writes.
   --offline        no network (no upstream or npm checks)
   --no-sessions    don't read session logs
   --since <date>   start time for log/why, e.g. 2026-10-01
@@ -453,7 +486,12 @@ Options
 Exit codes: 0 healthy, 1 something is broken, 2 usage error, 3 the tool itself failed.
 Read-only: it never modifies or auto-updates anything. The journal lives in ~/.skill-healthcheck/.`,
   'cli.unknownPlatform': (p) => `unknown platform: ${p}`,
+  'cli.localUsage': () => 'Use --local-only with check, without --explain.',
+  'cli.badProfile': () => 'Use a single profile name.',
+  'r.localOnly': () => 'Local installation only. No sessions, network, Git or history writes.',
   'cli.unknownLang': (l) => `unsupported language: ${l} (use zh or en)`,
+  'cli.auditUsage': () => 'Specify a single skills directory. See --help for baseline and output options.',
+  'cli.badBaseline': () => 'Cannot read this baseline. Check its format and dialect.',
   'cli.unknownCommand': (cmd) => `unknown command: ${cmd}`,
   'cli.whyUsage': () => 'usage: skill-healthcheck why "<symptom>" or --since <date>',
   'cli.adoptUsage': () => 'usage: skill-healthcheck adopt <name> <source>  or  skill-healthcheck adopt --repo <repo>',
@@ -474,6 +512,8 @@ Read-only: it never modifies or auto-updates anything. The journal lives in ~/.s
   'progress.upstream': (n, url) => `checking upstream (repo ${n}): ${url}`,
   'progress.plugins': () => 'checking plugin versions…',
 
+  'plugin.cancelled': () => 'Cancelled.',
+  'plugin.localOnly': () => 'Local-only mode supports check, local and ls.',
   'plugin.command': () => 'Skill checkup: which skills silently stopped working, and since when (why <symptom> to trace a cause)',
   'explain.line': (text) => `↳ in plain words: ${text}`,
   'explain.none': () => '--explain: no LLM configured (set ANTHROPIC_API_KEY, DEEPSEEK_API_KEY or SKILL_HEALTHCHECK_LLM_BASE_URL); skipped',
