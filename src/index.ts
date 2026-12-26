@@ -10,3 +10,4 @@ export { loadSessions, catalogTimeline, summarizeSessionLines } from './sessions
 export { why, explainWhy, matchSymptoms } from './why.js'
 export { resolveProvider, Explainer, type Provider } from './explain.js'
 export type * from './types.js'
+export { createManifest, type SkillManifest, type ManifestItem } from './manifest.js'
