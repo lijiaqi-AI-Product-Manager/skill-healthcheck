@@ -31,6 +31,8 @@ describe('project mode', () => {
     expect(cli('audit', dir, '--sarif', '--json').status).toBe(2)
     expect(cli('audit', dir, '--baseline', join(dir, 'unknown')).status).toBe(2)
     expect(cli('audit', dir, '--fail-on', 'silent').status).toBe(2)
+    expect(cli('check', dir).status).toBe(2)
+    expect(cli('audit', dir, '--fail-on', 'error', '--fail-on=never').status).toBe(2)
     expect(cli('check', '--sarif').status).toBe(2)
   })
 })

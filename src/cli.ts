@@ -17,9 +17,9 @@ import { isSafeGitUrl, matchRepoSkills, parseSourceSpec, redactUrl, resolveProve
 import { explainWhy, why } from './why.js'
 
 async function main(argv: string[]): Promise<number> {
-  const { values, positionals } = parseArgs({
+  const { values, positionals, tokens } = parseArgs({
     args: argv,
-    allowPositionals: true,
+    allowPositionals: true, tokens: true,
     options: {
       portable: { type: 'boolean' },
       dialect: { type: 'string' },
@@ -65,6 +65,12 @@ async function main(argv: string[]): Promise<number> {
     console.error(t('cli.nodeOld', process.versions.node))
     return 2
   }
+  const seen = new Set<string>()
+  for (const token of tokens) {
+    if (token.kind !== 'option') continue
+    if (seen.has(token.name)) throw new UsageError(t('cli.repeated', token.name))
+    seen.add(token.name)
+  }
   const platform = values.platform
   if (values.profile !== undefined && (!values.profile || /[\\/\x00-\x1f]/.test(values.profile) || ['.', '..'].includes(values.profile))) {
     throw new UsageError(t('cli.badProfile'))
@@ -82,6 +88,8 @@ async function main(argv: string[]): Promise<number> {
   const [command = 'check', ...rest] = positionals
 
   if (values['local-only'] && (command !== 'check' || values.explain)) throw new UsageError(t('cli.localUsage'))
+  if (['check', 'ls', 'log', 'record'].includes(command) && rest.length) throw new UsageError(t('cli.extra'))
+  if (values.cwd !== undefined && !values.cwd.trim()) throw new UsageError(t('cli.extra'))
   const prefix = values['sarif-prefix']
   if (prefix !== undefined && (!values.sarif || /[\\:\x00-\x1f\x7f]/.test(prefix) ||
       prefix.split('/').some(p => !p || p === '.' || p === '..'))) throw new UsageError(t('cli.auditUsage'))
