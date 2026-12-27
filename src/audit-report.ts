@@ -71,13 +71,20 @@ export function auditSarif(report: AuditReport, prefix = '') {
     const path = child && !f.code.endsWith('-removed') ? f.file.slice(0, f.file.lastIndexOf('/') + 1) + child : f.file
     return (prefix ? prefix + '/' + path : path).split('/').map(encodeURIComponent).join('/')
   }
+  const descriptors = new Map<string, AuditFinding>()
+  for (const f of report.findings) descriptors.set(f.code, f)
+  const rules = [...descriptors.values()].map(f => ({
+    id: f.code, shortDescription: { text: explanation(f) },
+    defaultConfiguration: { level: f.level }, help: { text: explanation(f) },
+  }))
+  const indices = new Map(rules.map((rule, index) => [rule.id, index]))
   return {
     version: '2.1.0',
     $schema: 'https://json.schemastore.org/sarif-2.1.0.json',
     runs: [{
-      tool: { driver: { name: 'skill-healthcheck' } },
+      tool: { driver: { name: 'skill-healthcheck', rules } },
       results: report.findings.map(f => ({
-        ruleId: f.code,
+        ruleId: f.code, ruleIndex: indices.get(f.code)!,
         level: f.level,
         message: { text: explanation(f) + (f.script ? ' (scripts/' + safeText(f.script) + ')' : f.resource ? ' (' + safeText(f.resource) + ')' : '') },
         ...(report.compared ? { baselineState: f.existing ? 'unchanged' : 'new' } : {}),

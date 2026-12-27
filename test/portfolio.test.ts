@@ -95,3 +95,11 @@ it('locates edits in the repository rather than the scanned subfolder', () => {
     .toBe('.agents/skills/demo/scripts/run%20%231.sh')
   expect(() => auditSarif(r, '../bad')).toThrow()
 })
+
+it('indexes repeated SARIF rules exactly once', () => {
+  const root = tmp()
+  for (const name of ['x', 'y']) write(join(root, name, 'SKILL.md'), 'bad')
+  const run = auditSarif(auditManifest(createManifest(root))).runs[0]!
+  expect(run.tool.driver.rules).toHaveLength(1)
+  expect(run.results.map(r => r.ruleIndex)).toEqual([0, 0])
+})
