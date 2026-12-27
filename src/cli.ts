@@ -84,12 +84,12 @@ async function main(argv: string[]): Promise<number> {
     profile: values.profile,
     offline: values.offline,
     localOnly: values['local-only'],
-    sessions: !values['no-sessions'],
+    sessions: !values['no-sessions'] && !values['local-only'],
   }
   const since = values.since ? parseDate(values.since) : undefined
   const [command = 'check', ...rest] = positionals
 
-  if (values['local-only'] && (command !== 'check' || values.explain)) throw new UsageError(t('cli.localUsage'))
+  if (values['local-only'] && (!['check', 'ls'].includes(command) || values.explain)) throw new UsageError(t('cli.localUsage'))
   if (['check', 'ls', 'log', 'record'].includes(command) && rest.length) throw new UsageError(t('cli.extra'))
   if (values.cwd !== undefined && !values.cwd.trim()) throw new UsageError(t('cli.extra'))
   const prefix = values['sarif-prefix']
