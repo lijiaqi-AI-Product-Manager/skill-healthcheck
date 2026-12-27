@@ -122,6 +122,8 @@ it('renders a local report and escapes all file paths', () => {
   expect(html).not.toContain('<script>')
   expect(html).toContain('default-src')
   expect(html).toContain('需要处理')
+  expect(html).toContain('阻断门槛 错误')
+  expect(auditHtml(report, 'never')).toContain('不阻断')
 })
 
 it('labels the metric visualization without relying on color', () => {
