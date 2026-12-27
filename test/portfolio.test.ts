@@ -110,6 +110,7 @@ it('credits a repaired file but never a deleted file', () => {
   const old = createManifest(root)
   expect(auditManifest(createManifest(tmp()), old).resolved).toEqual([])
   write(join(root, 'demo/SKILL.md'), skill())
+  expect(auditManifest(createManifest(root), old).findings).toEqual([])
   expect(auditManifest(createManifest(root), old).resolved).toEqual([{ file: 'demo/SKILL.md', code: 'missing-frontmatter' }])
 })
 

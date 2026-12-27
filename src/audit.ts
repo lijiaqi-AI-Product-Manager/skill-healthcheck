@@ -92,9 +92,9 @@ export function auditManifest(current: SkillManifest, baseline?: SkillManifest):
     }
     if (old && (old.digest !== item.digest || edits.length > 0)) {
       changed++
-      if (old.nameHash !== item.nameHash) findings.push({ file, code: 'name-changed', level: 'error', existing: false })
-      if (old.catalogHash !== item.catalogHash) findings.push({ file, code: 'catalog-changed', level: 'warning', existing: false })
-      else if (old.digest !== item.digest) findings.push({ file, code: 'instructions-changed', level: 'note', existing: false })
+      if (old.nameHash && item.nameHash && old.nameHash !== item.nameHash) findings.push({ file, code: 'name-changed', level: 'error', existing: false })
+      if (old.catalogHash && item.catalogHash && old.catalogHash !== item.catalogHash) findings.push({ file, code: 'catalog-changed', level: 'warning', existing: false })
+      else if (old.catalogHash && item.catalogHash && old.digest !== item.digest) findings.push({ file, code: 'instructions-changed', level: 'note', existing: false })
     }
     findings.push(...edits)
   }
