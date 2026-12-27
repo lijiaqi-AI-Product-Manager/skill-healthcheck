@@ -214,7 +214,7 @@ const zh = {
 选项
   --all            展开所有条目和详情
   --json           机器可读输出
-  --local-only     仅检查本地安装，不读取会话、不联网、不写历史。
+  --local-only     用于 check 或 ls，仅检查本地安装，不读取会话、不联网、不写历史。
   --offline        不联网（不查上游、不查 npm）
   --no-sessions    不读会话日志
   --since <日期>   log/why 的起始时间，如 2026-10-01
@@ -473,7 +473,7 @@ Usage
 Options
   --all            show every item and its details
   --json           machine-readable output
-  --local-only     Local installation only. No sessions, network, Git or history writes.
+  --local-only     check or ls. Local installation only. No sessions, network, Git or history writes.
   --offline        no network (no upstream or npm checks)
   --no-sessions    don't read session logs
   --since <date>   start time for log/why, e.g. 2026-10-01

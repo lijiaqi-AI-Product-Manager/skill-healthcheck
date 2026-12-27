@@ -70,3 +70,7 @@ independently. Set the plugin option `localOnly: true` and reload the plugin to
 disable startup and change recording too. With this setting only `check`, `local`
 and `ls` are available. Existing history stays on disk. Use `offline: true` instead
 to keep the local journal and session analysis while skipping network calls.
+
+### Review just this workspace
+
+Run `/skill-healthcheck audit` for `.agents/skills` or `/skill-healthcheck audit claude-code` for `.claude/skills`. These two commands read files in the resolved workspace. They do not run the bundled scripts, query a provider or add a journal entry. Set `localOnly: true` to also disable the plugin's background history. Use the CLI if you need a baseline, another root or a file export.
