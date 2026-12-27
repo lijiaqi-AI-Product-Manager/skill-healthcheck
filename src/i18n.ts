@@ -206,8 +206,8 @@ const zh = {
   skill-healthcheck record           只记录一次快照，不输出（给钩子/定时任务用）
 
   只读目录清单和变更检查，默认 codex。不会读取会话或更新历史。
-  skill-healthcheck snapshot <dir> [--dialect codex|claude-code|dsh]
-  skill-healthcheck audit <dir> [--dialect ...] [--baseline <file>] [--new-only]
+  skill-healthcheck snapshot <dir> [--dialect codex|claude-code|dsh] [--portable]
+  skill-healthcheck audit <dir> [--dialect ...] [--portable] [--baseline <file>] [--new-only]
                           [--fail-on error|warning|note|never] [--json|--sarif]
 
 选项
@@ -462,8 +462,8 @@ Usage
   skill-healthcheck record           record a snapshot silently (for hooks and schedulers)
 
   Read a skills root without sessions or journal writes. Default dialect is codex.
-  skill-healthcheck snapshot <dir> [--dialect codex|claude-code|dsh]
-  skill-healthcheck audit <dir> [--dialect ...] [--baseline <file>] [--new-only]
+  skill-healthcheck snapshot <dir> [--dialect codex|claude-code|dsh] [--portable]
+  skill-healthcheck audit <dir> [--dialect ...] [--portable] [--baseline <file>] [--new-only]
                           [--fail-on error|warning|note|never] [--json|--sarif]
 
 Options

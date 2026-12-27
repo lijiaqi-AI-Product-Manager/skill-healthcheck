@@ -63,3 +63,14 @@ it.each([
   expect(createManifest(root).items[0]?.diagnostics).toEqual([code])
   expect(createManifest(root, 'claude-code').items[0]?.diagnostics).not.toContain(code)
 })
+
+it('separates strict portable checks from permissive host defaults', () => {
+  const root = tmp()
+  write(join(root, 'wrong/SKILL.md'), skill())
+  const normal = createManifest(root)
+  const strict = createManifest(root, 'codex', true)
+  expect(normal.items[0]!.diagnostics).toEqual([])
+  expect(strict.items[0]!.diagnostics).toContain('folder-mismatch')
+  expect(() => auditManifest(normal, strict)).toThrow()
+  expect(parseManifest(JSON.stringify(strict))).toEqual(strict)
+})

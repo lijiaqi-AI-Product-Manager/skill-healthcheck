@@ -34,7 +34,7 @@ function uniqueFiles(items: unknown): boolean {
 export function parseManifest(text: string): SkillManifest {
   if (Buffer.byteLength(text) > 16 * 1024 * 1024) throw new Error('Oversized skill baseline')
   const doc = JSON.parse(text.replace(/^\uFEFF/, '')) as SkillManifest
-  if (doc?.schema !== 'skill-healthcheck/1' || !dialects.includes(doc.dialect) || !uniqueFiles(doc.items)) {
+  if (doc?.schema !== 'skill-healthcheck/1' || !dialects.includes(doc.dialect) || (doc.portable !== undefined && doc.portable !== true) || !uniqueFiles(doc.items)) {
     throw new Error('Invalid skill baseline')
   }
   for (const item of doc.items) {
@@ -59,7 +59,7 @@ function level(code: string): AuditLevel {
 }
 
 export function auditManifest(current: SkillManifest, baseline?: SkillManifest): AuditReport {
-  if (baseline && baseline.dialect !== current.dialect) throw new Error('Baseline dialect mismatch')
+  if (baseline && (baseline.dialect !== current.dialect || baseline.portable !== current.portable)) throw new Error('Baseline dialect mismatch')
   const prior = new Map((baseline?.items ?? []).map(item => [item.file, item]))
   const findings: AuditFinding[] = []
   let added = 0, changed = 0

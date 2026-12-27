@@ -20,6 +20,7 @@ export interface ManifestItem {
 export interface SkillManifest {
   schema: 'skill-healthcheck/1'
   dialect: Dialect
+  portable?: true
   items: ManifestItem[]
 }
 export const limits = { entries: 20_000, depth: 24, file: 4 * 1024 * 1024, total: 64 * 1024 * 1024 }
@@ -29,7 +30,7 @@ const ignore = new Set(['.git', 'node_modules'])
 export const dialects: Dialect[] = ['dsh', 'codex', 'claude-code']
 
 /** Scan exactly one skills directory. Incomplete scans must not look clean. */
-export function createManifest(directory: string, dialect: Dialect = 'codex'): SkillManifest {
+export function createManifest(directory: string, dialect: Dialect = 'codex', portable = false): SkillManifest {
   if (!dialects.includes(dialect)) throw new Error('Invalid dialect')
   const base = resolve(directory)
   if (!lstatSync(base).isDirectory()) throw new Error('Expected a skills directory')
@@ -120,6 +121,24 @@ export function createManifest(directory: string, dialect: Dialect = 'codex'): S
     }
     if (dialect !== 'dsh' && parts.some(part => part.startsWith('.'))) item.diagnostics.push('hidden')
     if (dialect === 'claude-code' && dir.toLowerCase() === 'synced') item.diagnostics.push('reserved-folder')
+    if (portable) {
+      const folder = parts.at(-2) ?? basename(base)
+      try {
+        const block = /^---\s*?\n([^]*?)\n---[ \t]*(?:\n|$)/.exec(raw)
+        const header = block && parse(block[1]!, { maxAliasCount: 20 })
+        const name = header?.name
+        if (typeof name !== 'string' || [...name].length > 64 || !/^[\p{Ll}\p{Lo}0-9]+(?:-[\p{Ll}\p{Lo}0-9]+)*$/u.test(name)) {
+          item.diagnostics.push('portable-name')
+        } else if (folder !== name) item.diagnostics.push('folder-mismatch')
+        if (typeof header?.description !== 'string' || !header.description.trim() || [...header.description].length > 1024) {
+          item.diagnostics.push('portable-description')
+        }
+        if (header?.metadata !== undefined && (!header.metadata || typeof header.metadata !== 'object' ||
+            Array.isArray(header.metadata) || Object.values(header.metadata).some(v => typeof v !== 'string'))) {
+          item.diagnostics.push('portable-metadata')
+        }
+      } catch { item.diagnostics.push('portable-header') }
+    }
     const policy = policies.get(dir)
     if (policy) item.diagnostics.push(policy)
     if (!parsed.ok) item.diagnostics.push(parsed.code)
@@ -153,5 +172,5 @@ export function createManifest(directory: string, dialect: Dialect = 'codex'): S
   for (const group of owners.values()) {
     if (group.length > 1) for (const item of group) item.diagnostics.push('duplicate-name')
   }
-  return { schema: 'skill-healthcheck/1', dialect, items }
+  return { schema: 'skill-healthcheck/1', dialect, items, ...(portable ? { portable: true } : {}) }
 }

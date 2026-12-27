@@ -21,6 +21,7 @@ async function main(argv: string[]): Promise<number> {
     args: argv,
     allowPositionals: true,
     options: {
+      portable: { type: 'boolean' },
       dialect: { type: 'string' },
       baseline: { type: 'string' },
       'fail-on': { type: 'string' },
@@ -98,12 +99,12 @@ async function main(argv: string[]): Promise<number> {
         const info = lstatSync(file)
         if (!info.isFile() || info.size > 16 * 1024 * 1024) throw new Error()
         baseline = parseManifest(readFileSync(file, 'utf8'))
-        if (baseline.dialect !== dialect) throw new Error()
+        if (baseline.dialect !== dialect || Boolean(baseline.portable) !== Boolean(values.portable)) throw new Error()
       } catch {
         throw new UsageError(t('cli.badBaseline'))
       }
     }
-    const manifest = createManifest(root, dialect)
+    const manifest = createManifest(root, dialect, values.portable)
     if (command === 'snapshot') {
       console.log(JSON.stringify(manifest, null, 2))
       return 0
@@ -114,7 +115,7 @@ async function main(argv: string[]): Promise<number> {
       : values.json ? JSON.stringify({ ...report, threshold, failed, newOnly: Boolean(values['new-only']) }, null, 2) : auditText(report))
     return failed ? 1 : 0
   }
-  if (auditFlags || values.dialect !== undefined) throw new UsageError(t('cli.auditUsage'))
+  if (values.portable || auditFlags || values.dialect !== undefined) throw new UsageError(t('cli.auditUsage'))
 
   switch (command) {
     case 'check': {
