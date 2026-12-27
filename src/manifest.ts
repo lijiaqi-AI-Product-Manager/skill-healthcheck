@@ -61,14 +61,14 @@ export function createManifest(directory: string, dialect: Dialect = 'codex'): S
   }
 
   const owners = new Map<string, ManifestItem[]>()
-  const paths = new Set(manifests.map(f => f.split('/').slice(0, -1).join('/')).filter(Boolean))
+  const paths = new Set(manifests.map(f => f.split('/').slice(0, -1).join('/')))
   const scripts = new Map<string, ManifestItem['scripts']>()
   for (const file of [...files].sort()) {
     const parts = file.split('/')
-    for (let i = 1; i < parts.length - 1; i++) {
+    for (let i = 0; i < parts.length - 1; i++) {
       if (parts[i] !== 'scripts') continue
       const owner = parts.slice(0, i).join('/')
-      if (!paths.has(owner)) continue
+      if (!paths.has(owner) || (!owner && !manifests.includes('SKILL.md'))) continue
       const list = scripts.get(owner) ?? []
       list.push({ file: parts.slice(i + 1).join('/'), digest: hash(read(file)) })
       scripts.set(owner, list)
@@ -80,7 +80,7 @@ export function createManifest(directory: string, dialect: Dialect = 'codex'): S
     const parts = file.split('/')
     const dir = parts.slice(0, -1).join('/')
     const parsed = parseSkillText(raw, { dialect, dirName: parts.at(-2) ?? basename(base) })
-    const item: ManifestItem = { file, digest: hash(raw), scripts: scripts.get(dir) ?? [], diagnostics: [] }
+    const item: ManifestItem = { file, digest: hash(raw), scripts: dir || file === 'SKILL.md' ? scripts.get(dir) ?? [] : [], diagnostics: [] }
     if (dialect === 'codex' ? parts.length > CODEX_SCAN_DEPTH : parts.length !== 2 && !(dialect === 'dsh' && !dir)) {
       item.diagnostics.push('nested')
     }
