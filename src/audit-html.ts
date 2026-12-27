@@ -45,6 +45,11 @@ section:has(#note:checked) article:not([data-level=note]),
 section:has(#fresh:checked) article[data-old=true]{display:none}
 }
 @media print{main{padding:0}fieldset,.ring{display:none}body,section{background:white}section{padding:0;border:0}}
+aside{border-top:1px solid #dce1ef;padding:18px 0 24px;display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
+summary{display:flex;align-items:center;min-height:44px;cursor:pointer;color:#107459;gap:8px;font-weight:650}
+summary svg:last-child{width:16px}
+details[open] summary svg:last-child{transform:rotate(90deg)}
+aside p{align-self:center}aside ul{padding-left:22px}
 footer{padding-top:24px;color:#505d75;font-size:14px}
 `
 
@@ -69,6 +74,11 @@ export function auditHtml(report: AuditReport, threshold: typeof thresholds[numb
   ] as const
   const bar = items.length ? `<fieldset><legend>${t('筛选结果', 'Filter results')}</legend>${filters.filter(x => x[2]).map(([id, label, n]) =>
     `<label><input id="${id}" type="radio" name="filter" ${id === 'all' ? 'checked' : ''}>${label} ${n}</label>`).join('')}</fieldset>` : ''
+  const fixed = report.resolved ?? []
+  const changes = report.compared ? `<aside><p>${t('与基线相比', 'Compared with baseline')} ·
+    ${t('新增', 'Added')} ${report.added} · ${t('修改', 'Changed')} ${report.changed} · ${t('移除', 'Removed')} ${report.removed}</p>
+    ${fixed.length ? `<details><summary>${icons.fixed}${t('已修复', 'Resolved')} ${fixed.length} ${icons.more}</summary>
+    <ul>${fixed.map(x => `<li>${esc(x.file)} · ${esc(x.code)}</li>`).join('')}</ul></details>` : ''}</aside>` : ''
   const rows = items.map(f => {
     const child = f.script ? 'scripts/' + f.script : f.resource
     const path = f.file + (child ? ' → ' + child : '')
@@ -81,7 +91,7 @@ export function auditHtml(report: AuditReport, threshold: typeof thresholds[numb
 <style>${css}</style></head><body><main>
 <header>${icons.brand}Skill Healthcheck <span>${esc(report.dialect)} / ${t('离线审核', 'Offline audit')}</span></header>
 <div class="hero"><div><h1>${title}</h1><p>${report.count} ${t('项技能', 'skills')} · ${t('阻断门槛', 'Fail on')} ${threshold} · ${newOnly ? t('只看新增', 'New only') : t('全部问题', 'All findings')}</p></div>${meter}</div>
-<section><h2>${t('审核结果', 'Findings')} · ${items.length}</h2>${bar}${rows || t('本次检查没有发现问题。', 'No findings in this scan.')}</section>
-<footer>${t('包含相对路径，分享前请核对。', 'Includes relative paths. Review before sharing.')}</footer>
+${changes}<section><h2>${t('审核结果', 'Findings')} · ${items.length}</h2>${bar}${rows || t('本次检查没有发现问题。', 'No findings in this scan.')}</section>
+<footer>${icons.shield}${t('包含相对路径，分享前请核对。', 'Includes relative paths. Review before sharing.')}</footer>
 </main>${credit}</body></html>`
 }

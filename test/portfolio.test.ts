@@ -139,3 +139,13 @@ it('offers only meaningful filters in the script-free view', () => {
   expect(html).toContain('name="filter" checked')
   expect(html).toContain('@media print')
 })
+
+it('shows resolved issues only when compared and escaped', () => {
+  const old = createManifest(tmp())
+  const r = auditManifest(old, old)
+  r.resolved = [{ file: '<old>', code: 'missing-frontmatter' }]
+  const html = auditHtml(r)
+  expect(html).toContain('&lt;old&gt;')
+  expect(html).toContain('<details>')
+  expect(auditHtml(auditManifest(old))).not.toContain('<details>')
+})
