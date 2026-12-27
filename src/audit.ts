@@ -17,6 +17,7 @@ export interface AuditReport {
   added: number
   removed: number
   changed: number
+  resolved?: { file: string; code: string }[]
   findings: AuditFinding[]
 }
 
@@ -61,6 +62,7 @@ function level(code: string): AuditLevel {
 export function auditManifest(current: SkillManifest, baseline?: SkillManifest): AuditReport {
   if (baseline && (baseline.dialect !== current.dialect || baseline.portable !== current.portable)) throw new Error('Baseline dialect mismatch')
   const prior = new Map((baseline?.items ?? []).map(item => [item.file, item]))
+  const resolved: { file: string; code: string }[] = []
   const findings: AuditFinding[] = []
   let added = 0, changed = 0
   for (const item of current.items) {
@@ -74,6 +76,9 @@ export function auditManifest(current: SkillManifest, baseline?: SkillManifest):
     if (!old) {
       added++
       findings.push({ file, code: 'skill-added', level: 'note', existing: false })
+    }
+    if (old) for (const code of old.diagnostics) {
+      if (!item.diagnostics.includes(code)) resolved.push({ file, code })
     }
     const edits = compareScripts(item, old)
     if (old?.resources && item.resources) {
@@ -97,7 +102,7 @@ export function auditManifest(current: SkillManifest, baseline?: SkillManifest):
   if (!current.items.length) findings.push({ file: '.', code: 'empty-scan', level: 'error', existing: false })
   return {
     schema: 'skill-healthcheck/audit/1', dialect: current.dialect, count: current.items.length, compared: Boolean(baseline),
-    added, removed: prior.size, changed, findings,
+    added, removed: prior.size, changed, findings, ...(baseline ? { resolved } : {}),
   }
 }
 

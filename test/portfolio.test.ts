@@ -103,3 +103,12 @@ it('indexes repeated SARIF rules exactly once', () => {
   expect(run.tool.driver.rules).toHaveLength(1)
   expect(run.results.map(r => r.ruleIndex)).toEqual([0, 0])
 })
+
+it('credits a repaired file but never a deleted file', () => {
+  const root = tmp()
+  write(join(root, 'demo/SKILL.md'), 'missing')
+  const old = createManifest(root)
+  expect(auditManifest(createManifest(tmp()), old).resolved).toEqual([])
+  write(join(root, 'demo/SKILL.md'), skill())
+  expect(auditManifest(createManifest(root), old).resolved).toEqual([{ file: 'demo/SKILL.md', code: 'missing-frontmatter' }])
+})

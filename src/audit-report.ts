@@ -59,6 +59,7 @@ export function auditText(report: AuditReport): string {
     const path = safeText(f.file + (f.script ? ' → scripts/' + f.script : f.resource ? ' → ' + f.resource : ''))
     return `[${f.level}] ${path}  ${f.code}${previous}  ${explanation(f)}`
   })
+  if (report.resolved?.length) lines.push((zh ? '已修复 ' : 'Resolved ') + report.resolved.length)
   return [report.dialect + ' · ' + summary + counts, totals, ...lines].join('\n')
 }
 
