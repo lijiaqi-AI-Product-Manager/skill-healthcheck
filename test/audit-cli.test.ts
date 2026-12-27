@@ -31,6 +31,11 @@ describe('project mode', () => {
   })
   it('does not confuse bad arguments with a policy violation', () => {
     const dir = tmp()
+    const page = cli('audit', dir, '--html', '--lang', 'en')
+    expect(page.status).toBe(1)
+    expect(page.stdout).toContain('Review required')
+    expect(cli('audit', dir, '--html', '--sarif').status).toBe(2)
+    expect(cli('audit', dir, '--sarif', '--sarif-prefix', '../x').status).toBe(2)
     expect(cli('audit', dir, '--new-only').status).toBe(2)
     expect(cli('audit', dir, '--sarif', '--json').status).toBe(2)
     expect(cli('audit', dir, '--baseline', join(dir, 'unknown')).status).toBe(2)

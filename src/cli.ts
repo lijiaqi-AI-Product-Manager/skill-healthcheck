@@ -99,9 +99,9 @@ async function main(argv: string[]): Promise<number> {
   if (command === 'snapshot' || command === 'audit') {
     const dialect = (values.dialect ?? 'codex') as Dialect
     const threshold = (values['fail-on'] ?? 'error') as typeof thresholds[number]
-    if (rest.length !== 1 || !rest[0] || !dialects.includes(dialect) || !thresholds.includes(threshold)
+    if (rest.length !== 1 || !rest[0]?.trim() || !dialects.includes(dialect) || !thresholds.includes(threshold)
         || (command === 'snapshot' && auditFlags) || (values['new-only'] && !values.baseline)
-        || ([values.sarif, values.json, values.html].filter(Boolean).length > 1) || values.baseline === ''
+        || ([values.sarif, values.json, values.html].filter(Boolean).length > 1) || (values.baseline !== undefined && !values.baseline.trim())
         || values.platform || values.profile || values.explain || values.repo || values.force || values.name || values.since) {
       throw new UsageError(t('cli.auditUsage'))
     }
