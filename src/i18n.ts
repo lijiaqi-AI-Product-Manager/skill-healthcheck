@@ -7,6 +7,7 @@
 export type Lang = 'zh' | 'en'
 
 const zh = {
+  'plugin.auditRoot': () => '无法完成审核。请确认当前项目、技能目录及读取权限，或在终端运行 audit <dir>。',
   // frontmatter (why a skill gets dropped)
   'fm.yaml': (e: string) => `YAML 解析失败：${e}`,
   'fm.missing': () => '缺少 YAML frontmatter（文件必须以 --- 开头）',
@@ -229,7 +230,7 @@ const zh = {
 退出码：0 正常，1 有失效项，2 用法错误，3 工具自身出错。
 它只读你的技能和配置，从不修改、从不自动更新。记录保存在 ~/.skill-healthcheck/。`,
   'cli.unknownPlatform': (p: string) => `未知平台：${p}`,
-  'cli.localUsage': () => '--local-only 仅适用于 check，无法与 --explain 同用。',
+  'cli.localUsage': () => '--local-only 仅适用于 check 或 ls，无法与 --explain 同用。',
   'cli.badProfile': () => '请使用单个配置名称。',
   'r.localOnly': () => '仅检查本地安装，不读取会话、不联网、不写历史。',
   'cli.unknownLang': (l: string) => `不支持的语言：${l}（可选 zh、en）`,
@@ -275,6 +276,7 @@ const zh = {
 type Catalog = typeof zh
 
 const en: Catalog = {
+  'plugin.auditRoot': () => 'Check the workspace, skills folder and permissions, or run audit <dir> in a terminal.',
   'fm.yaml': (e) => `invalid YAML: ${e}`,
   'fm.missing': () => 'no YAML frontmatter (the file must start with ---)',
   'fm.required': () => 'frontmatter needs both name and description',
@@ -488,7 +490,7 @@ Options
 Exit codes: 0 healthy, 1 something is broken, 2 usage error, 3 the tool itself failed.
 Read-only: it never modifies or auto-updates anything. The journal lives in ~/.skill-healthcheck/.`,
   'cli.unknownPlatform': (p) => `unknown platform: ${p}`,
-  'cli.localUsage': () => 'Use --local-only with check, without --explain.',
+  'cli.localUsage': () => 'Use --local-only with check or ls, without --explain.',
   'cli.badProfile': () => 'Use a single profile name.',
   'r.localOnly': () => 'Local installation only. No sessions, network, Git or history writes.',
   'cli.unknownLang': (l) => `unsupported language: ${l} (use zh or en)`,
