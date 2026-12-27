@@ -7,6 +7,7 @@
 export type Lang = 'zh' | 'en'
 
 const zh = {
+  'plugin.auditRoot': () => '无法完成审核。请确认当前项目、技能目录及读取权限，或在终端运行 audit <dir>。',
   // frontmatter (why a skill gets dropped)
   'fm.yaml': (e: string) => `YAML 解析失败：${e}`,
   'fm.missing': () => '缺少 YAML frontmatter（文件必须以 --- 开头）',
@@ -206,14 +207,14 @@ const zh = {
   skill-healthcheck record           只记录一次快照，不输出（给钩子/定时任务用）
 
   只读目录清单和变更检查，默认 codex。不会读取会话或更新历史。
-  skill-healthcheck snapshot <dir> [--dialect codex|claude-code|dsh]
-  skill-healthcheck audit <dir> [--dialect ...] [--baseline <file>] [--new-only]
-                          [--fail-on error|warning|note|never] [--json|--sarif]
+  skill-healthcheck snapshot <dir> [--dialect codex|claude-code|dsh] [--portable]
+  skill-healthcheck audit <dir> [--dialect ...] [--portable] [--baseline <file>] [--new-only]
+                          [--fail-on error|warning|note|never] [--json|--sarif|--html] [--sarif-prefix path]
 
 选项
   --all            展开所有条目和详情
   --json           机器可读输出
-  --local-only     仅检查本地安装，不读取会话、不联网、不写历史。
+  --local-only     用于 check 或 ls，仅检查本地安装，不读取会话、不联网、不写历史。
   --offline        不联网（不查上游、不查 npm）
   --no-sessions    不读会话日志
   --since <日期>   log/why 的起始时间，如 2026-10-01
@@ -229,10 +230,12 @@ const zh = {
 退出码：0 正常，1 有失效项，2 用法错误，3 工具自身出错。
 它只读你的技能和配置，从不修改、从不自动更新。记录保存在 ~/.skill-healthcheck/。`,
   'cli.unknownPlatform': (p: string) => `未知平台：${p}`,
-  'cli.localUsage': () => '--local-only 仅适用于 check，无法与 --explain 同用。',
+  'cli.localUsage': () => '--local-only 仅适用于 check 或 ls，无法与 --explain 同用。',
   'cli.badProfile': () => '请使用单个配置名称。',
   'r.localOnly': () => '仅检查本地安装，不读取会话、不联网、不写历史。',
   'cli.unknownLang': (l: string) => `不支持的语言：${l}（可选 zh、en）`,
+  'cli.extra': () => '请检查参数。指定工作目录用 --cwd，检查技能目录用 audit <dir>。',
+  'cli.repeated': (name: string) => '选项只能使用一次 --' + name,
   'cli.auditUsage': () => '请指定一个技能目录，基线和输出选项见 --help。',
   'cli.badBaseline': () => '基线不可读、格式不正确或宿主类型不一致。',
   'cli.unknownCommand': (cmd: string) => `未知命令：${cmd}`,
@@ -273,6 +276,7 @@ const zh = {
 type Catalog = typeof zh
 
 const en: Catalog = {
+  'plugin.auditRoot': () => 'Check the workspace, skills folder and permissions, or run audit <dir> in a terminal.',
   'fm.yaml': (e) => `invalid YAML: ${e}`,
   'fm.missing': () => 'no YAML frontmatter (the file must start with ---)',
   'fm.required': () => 'frontmatter needs both name and description',
@@ -462,14 +466,14 @@ Usage
   skill-healthcheck record           record a snapshot silently (for hooks and schedulers)
 
   Read a skills root without sessions or journal writes. Default dialect is codex.
-  skill-healthcheck snapshot <dir> [--dialect codex|claude-code|dsh]
-  skill-healthcheck audit <dir> [--dialect ...] [--baseline <file>] [--new-only]
-                          [--fail-on error|warning|note|never] [--json|--sarif]
+  skill-healthcheck snapshot <dir> [--dialect codex|claude-code|dsh] [--portable]
+  skill-healthcheck audit <dir> [--dialect ...] [--portable] [--baseline <file>] [--new-only]
+                          [--fail-on error|warning|note|never] [--json|--sarif|--html] [--sarif-prefix path]
 
 Options
   --all            show every item and its details
   --json           machine-readable output
-  --local-only     Local installation only. No sessions, network, Git or history writes.
+  --local-only     check or ls. Local installation only. No sessions, network, Git or history writes.
   --offline        no network (no upstream or npm checks)
   --no-sessions    don't read session logs
   --since <date>   start time for log/why, e.g. 2026-10-01
@@ -486,10 +490,12 @@ Options
 Exit codes: 0 healthy, 1 something is broken, 2 usage error, 3 the tool itself failed.
 Read-only: it never modifies or auto-updates anything. The journal lives in ~/.skill-healthcheck/.`,
   'cli.unknownPlatform': (p) => `unknown platform: ${p}`,
-  'cli.localUsage': () => 'Use --local-only with check, without --explain.',
+  'cli.localUsage': () => 'Use --local-only with check or ls, without --explain.',
   'cli.badProfile': () => 'Use a single profile name.',
   'r.localOnly': () => 'Local installation only. No sessions, network, Git or history writes.',
   'cli.unknownLang': (l) => `unsupported language: ${l} (use zh or en)`,
+  'cli.extra': () => 'Check the arguments. Use --cwd for a working directory or audit <dir> for a skills root.',
+  'cli.repeated': (name: string) => 'Specify this option once --' + name,
   'cli.auditUsage': () => 'Specify a single skills directory. See --help for baseline and output options.',
   'cli.badBaseline': () => 'Cannot read this baseline. Check its format and dialect.',
   'cli.unknownCommand': (cmd) => `unknown command: ${cmd}`,

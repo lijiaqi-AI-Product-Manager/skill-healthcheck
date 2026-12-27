@@ -62,7 +62,17 @@ Output follows your system language; `--lang zh` or `--lang en` picks one.
 
 (The output above is from a real `npm run demo` run: both skills come from local git repos, and the session log is synthetic.)
 
-## New in 2.0 · Review a skill update before installing it
+## Review a change in 2.1
+
+Start in a project that contains a skills directory. This produces a self-contained, script-free HTML report with repair advice. It reads no sessions and starts no server. A failed gate still produces the report. Use a UTF-8 shell for redirection.
+
+```sh
+skill-healthcheck audit .agents/skills --html > review.html
+```
+
+For stricter Agent Skills checks add `--portable` to both snapshot and audit. Use `ls --local-only` for installed skills without history. Inside dsh, run `/skill-healthcheck audit`. [Upgrade guide and limits](docs/audit.md)
+
+## Review a skill update before installing it
 
 Use `skill-healthcheck check --local-only` for a quick check without sessions, history writes or network access. To compare two checkouts, capture the approved skills first, then run the audit after changing the files.
 

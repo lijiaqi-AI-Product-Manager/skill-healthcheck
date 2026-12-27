@@ -7,6 +7,7 @@ import { runCheck, scanAndRecord, type CheckOptions } from './check.js'
 import { createManifest, dialects } from './manifest.js'
 import type { Dialect } from './frontmatter.js'
 import { parseManifest, auditManifest, auditFailed, thresholds } from './audit.js'
+import { auditHtml } from './audit-html.js'
 import { auditSarif, auditText } from './audit-report.js'
 import { nowMs } from './env.js'
 import { isLang, setLang, t } from './i18n.js'
@@ -17,14 +18,17 @@ import { isSafeGitUrl, matchRepoSkills, parseSourceSpec, redactUrl, resolveProve
 import { explainWhy, why } from './why.js'
 
 async function main(argv: string[]): Promise<number> {
-  const { values, positionals } = parseArgs({
+  const { values, positionals, tokens } = parseArgs({
     args: argv,
-    allowPositionals: true,
+    allowPositionals: true, tokens: true,
     options: {
+      portable: { type: 'boolean' },
       dialect: { type: 'string' },
       baseline: { type: 'string' },
       'fail-on': { type: 'string' },
       'new-only': { type: 'boolean' },
+      'sarif-prefix': { type: 'string' },
+      html: { type: 'boolean' },
       sarif: { type: 'boolean' },
       all: { type: 'boolean' },
       json: { type: 'boolean' },
@@ -63,6 +67,12 @@ async function main(argv: string[]): Promise<number> {
     console.error(t('cli.nodeOld', process.versions.node))
     return 2
   }
+  const seen = new Set<string>()
+  for (const token of tokens) {
+    if (token.kind !== 'option') continue
+    if (seen.has(token.name)) throw new UsageError(t('cli.repeated', token.name))
+    seen.add(token.name)
+  }
   const platform = values.platform
   if (values.profile !== undefined && (!values.profile || /[\\/\x00-\x1f]/.test(values.profile) || ['.', '..'].includes(values.profile))) {
     throw new UsageError(t('cli.badProfile'))
@@ -74,19 +84,24 @@ async function main(argv: string[]): Promise<number> {
     profile: values.profile,
     offline: values.offline,
     localOnly: values['local-only'],
-    sessions: !values['no-sessions'],
+    sessions: !values['no-sessions'] && !values['local-only'],
   }
   const since = values.since ? parseDate(values.since) : undefined
   const [command = 'check', ...rest] = positionals
 
-  if (values['local-only'] && (command !== 'check' || values.explain)) throw new UsageError(t('cli.localUsage'))
-  const auditFlags = values.baseline !== undefined || values['fail-on'] !== undefined || values['new-only'] || values.sarif
+  if (values['local-only'] && (!['check', 'ls'].includes(command) || values.explain)) throw new UsageError(t('cli.localUsage'))
+  if (['check', 'ls', 'log', 'record'].includes(command) && rest.length) throw new UsageError(t('cli.extra'))
+  if (values.cwd !== undefined && !values.cwd.trim()) throw new UsageError(t('cli.extra'))
+  const prefix = values['sarif-prefix']
+  if (prefix !== undefined && (!values.sarif || /[\\:\x00-\x1f\x7f]/.test(prefix) ||
+      prefix.split('/').some(p => !p || p === '.' || p === '..'))) throw new UsageError(t('cli.auditUsage'))
+  const auditFlags = values.baseline !== undefined || values['fail-on'] !== undefined || values['new-only'] || values.sarif || values.html
   if (command === 'snapshot' || command === 'audit') {
     const dialect = (values.dialect ?? 'codex') as Dialect
     const threshold = (values['fail-on'] ?? 'error') as typeof thresholds[number]
-    if (rest.length !== 1 || !rest[0] || !dialects.includes(dialect) || !thresholds.includes(threshold)
+    if (rest.length !== 1 || !rest[0]?.trim() || !dialects.includes(dialect) || !thresholds.includes(threshold)
         || (command === 'snapshot' && auditFlags) || (values['new-only'] && !values.baseline)
-        || (values.sarif && values.json) || values.baseline === ''
+        || ([values.sarif, values.json, values.html].filter(Boolean).length > 1) || (values.baseline !== undefined && !values.baseline.trim())
         || values.platform || values.profile || values.explain || values.repo || values.force || values.name || values.since) {
       throw new UsageError(t('cli.auditUsage'))
     }
@@ -98,23 +113,24 @@ async function main(argv: string[]): Promise<number> {
         const info = lstatSync(file)
         if (!info.isFile() || info.size > 16 * 1024 * 1024) throw new Error()
         baseline = parseManifest(readFileSync(file, 'utf8'))
-        if (baseline.dialect !== dialect) throw new Error()
+        if (baseline.dialect !== dialect || Boolean(baseline.portable) !== Boolean(values.portable)) throw new Error()
       } catch {
         throw new UsageError(t('cli.badBaseline'))
       }
     }
-    const manifest = createManifest(root, dialect)
+    const manifest = createManifest(root, dialect, values.portable)
     if (command === 'snapshot') {
       console.log(JSON.stringify(manifest, null, 2))
       return 0
     }
     const report = auditManifest(manifest, baseline)
     const failed = auditFailed(report, threshold, values['new-only'])
-    console.log(values.sarif ? JSON.stringify(auditSarif(report), null, 2)
+    console.log(values.html ? auditHtml(report, threshold, values['new-only'])
+      : values.sarif ? JSON.stringify(auditSarif(report, prefix), null, 2)
       : values.json ? JSON.stringify({ ...report, threshold, failed, newOnly: Boolean(values['new-only']) }, null, 2) : auditText(report))
     return failed ? 1 : 0
   }
-  if (auditFlags || values.dialect !== undefined) throw new UsageError(t('cli.auditUsage'))
+  if (values.portable || auditFlags || values.dialect !== undefined) throw new UsageError(t('cli.auditUsage'))
 
   switch (command) {
     case 'check': {

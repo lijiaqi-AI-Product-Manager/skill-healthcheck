@@ -1,3 +1,5 @@
+import { lstatSync } from 'node:fs'
+import { join } from 'node:path'
 // The dsh plugin body, written against the core library passed in, so it can be tested
 // without a dsh runtime. index.js wires it to the published skill-healthcheck package.
 //
@@ -8,7 +10,7 @@
 // It never modifies skills and never upgrades anything.
 
 const DEBOUNCE_MS = 2000
-const USAGE = 'Usage: /skill-healthcheck [local | why <symptom> | log | ls]'
+const USAGE = 'Usage: /skill-healthcheck [local | audit [codex|claude-code] | why <symptom> | log | ls]'
 
 /**
  * @param {typeof import('skill-healthcheck')} core
@@ -61,7 +63,7 @@ export function createPlugin(core) {
           definitionId: 'dsh-skill-healthcheck',
           name: 'skill-healthcheck',
           description: core.t('plugin.command'),
-          input: { hint: 'local | why <symptom> | log | ls' },
+          input: { hint: 'local | audit [codex|claude-code] | why <symptom> | log | ls' },
           handler: (invocation) => handle(ctx, invocation, config, (cwd) => (lastCwd = cwd)),
         })
       }, 'skill-healthcheck command')
@@ -71,16 +73,27 @@ export function createPlugin(core) {
   async function handle(ctx, invocation, config, remember) {
     const cancelled = { kind: 'error', text: core.t('plugin.cancelled') }
     if (invocation.signal?.aborted) return cancelled
-    const cwd = await workingDirectory(ctx, invocation)
+    const audit = /^audit(?:\s|$)/.test(String(invocation.rawInput ?? '').trim())
+    const cwd = await workingDirectory(ctx, invocation, audit)
+    if (!cwd) return { kind: 'error', text: core.t('plugin.auditRoot') }
     if (invocation.signal?.aborted) return cancelled
     remember(cwd)
     const input = String(invocation.rawInput ?? '').trim()
     const [sub = 'check', ...rest] = input.split(/\s+/).filter(Boolean)
+    if (['local', 'check', 'ls', 'log'].includes(sub) && rest.length) return { kind: 'error', text: USAGE }
     const localOnly = config.localOnly === true || sub === 'local'
-    if (localOnly && !['ls', 'check', 'local'].includes(sub)) return { kind: 'error', text: core.t('plugin.localOnly') }
+    if (localOnly && !['ls', 'check', 'local', 'audit'].includes(sub)) return { kind: 'error', text: core.t('plugin.localOnly') }
     const options = { platform: 'dsh', cwd, localOnly, offline: localOnly || config.offline === true, explain: !localOnly && config.explain === true }
     try {
       switch (sub) {
+        case 'audit': {
+          const [dialect = 'codex'] = rest
+          if (rest.length > 1 || !['codex', 'claude-code'].includes(dialect)) return { kind: 'error', text: USAGE }
+          const folder = dialect === 'codex' ? '.agents' : '.claude'
+          if (!lstatSync(join(cwd, folder)).isDirectory()) throw new Error()
+          const manifest = core.createManifest(join(cwd, folder, 'skills'), dialect)
+          return ok(core.auditText(core.auditManifest(manifest)))
+        }
         case 'local':
         case 'check': {
           const result = await core.runCheck(options)
@@ -109,6 +122,7 @@ export function createPlugin(core) {
       }
     } catch (error) {
       if (invocation.signal?.aborted) return cancelled
+      if (audit) return { kind: 'error', text: core.t('plugin.auditRoot') }
       return { kind: 'error', text: `skill-healthcheck failed: ${error instanceof Error ? error.message : String(error)}` }
     }
   }
@@ -117,16 +131,16 @@ export function createPlugin(core) {
 }
 
 /** The session's working directory when dsh exposes it, else the host's. */
-async function workingDirectory(ctx, invocation) {
+async function workingDirectory(ctx, invocation, strict) {
   const service = typeof ctx.get === 'function' ? ctx.get('workingDirectory') : undefined
   if (service && invocation.agent) {
     try {
       return await service.ensure(invocation.agent, invocation.signal)
     } catch {
-      // fall through
+      if (strict) return undefined
     }
   }
-  return process.cwd()
+  return strict && invocation.agent ? undefined : process.cwd()
 }
 
 /** Monospace block: the report is column-aligned. */

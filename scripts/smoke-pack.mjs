@@ -30,6 +30,13 @@ try {
   assert.equal(result.failed, false)
   assert.equal(result.count, 1)
   assert.deepEqual(result.findings, [])
+  mkdirSync(join(demo, 'references'))
+  writeFileSync(join(demo, 'references', 'terms.md'), 'private-test-body')
+  const html = node(bin, 'audit', 'skills', '--baseline', 'before.json', '--html')
+  assert.ok(html.includes('resource-added') && !html.includes('private-test-body') && !html.includes('<script'))
+  const sarif = JSON.parse(node(bin, 'audit', 'skills', '--baseline', 'before.json', '--sarif', '--sarif-prefix', 'skills'))
+  assert.equal(sarif.runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri, 'skills/example/references/terms.md')
+  assert.equal(JSON.parse(node(bin, 'audit', 'skills', '--portable', '--json')).failed, false)
   const plugin = node('--input-type=module', '-e',
     "import { name, apply } from 'dsh-skill-healthcheck'; import { auditManifest } from 'skill-healthcheck'; console.log(name, typeof apply, typeof auditManifest)")
   assert.equal(plugin.trim(), 'skill-healthcheck function function')
