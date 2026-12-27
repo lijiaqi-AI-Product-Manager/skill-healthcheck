@@ -70,17 +70,6 @@ export function createManifest(directory: string, dialect: Dialect = 'codex', po
   const owners = new Map<string, ManifestItem[]>()
   const paths = new Set(manifests.map(f => f.split('/').slice(0, -1).join('/')))
   const scripts = new Map<string, ManifestItem['scripts']>()
-  for (const file of [...files].sort()) {
-    const parts = file.split('/')
-    for (let i = 0; i < parts.length - 1; i++) {
-      if (parts[i] !== 'scripts') continue
-      const owner = parts.slice(0, i).join('/')
-      if (!paths.has(owner) || (!owner && !manifests.includes('SKILL.md'))) continue
-      const list = scripts.get(owner) ?? []
-      list.push({ file: parts.slice(i + 1).join('/'), digest: hash(read(file)) })
-      scripts.set(owner, list)
-    }
-  }
   const policies = new Map<string, 'manual-only' | 'invalid-policy'>()
   const resources = new Map<string, ManifestItem['scripts']>()
   for (const file of [...files].sort()) {
@@ -88,7 +77,11 @@ export function createManifest(directory: string, dialect: Dialect = 'codex', po
     for (let i = parts.length - 2; i >= 0; i--) {
       const owner = parts.slice(0, i).join('/')
       if (!paths.has(owner) || (!owner && !manifests.includes('SKILL.md'))) continue
-      if (['references', 'assets', 'agents', 'templates'].includes(parts[i]!)) {
+      if (parts[i] === 'scripts') {
+        const list = scripts.get(owner) ?? []
+        list.push({ file: parts.slice(i + 1).join('/'), digest: hash(read(file)) })
+        scripts.set(owner, list)
+      } else if (['references', 'assets', 'agents', 'templates'].includes(parts[i]!)) {
         const list = resources.get(owner) ?? []
         const content = read(file)
         const local = parts.slice(i).join('/')

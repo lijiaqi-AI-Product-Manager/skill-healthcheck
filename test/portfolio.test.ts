@@ -167,3 +167,15 @@ it('rejects visually misleading baselines before any comparison', () => {
   doc.items[0]!.diagnostics = ['hidden', 'hidden']
   expect(() => parseManifest(JSON.stringify(doc))).toThrow()
 })
+
+it('assigns nested scripts to exactly one owner and compares binary resources', () => {
+  const root = tmp()
+  write(join(root, 'a/SKILL.md'), skill('a'))
+  write(join(root, 'a/scripts/b/SKILL.md'), skill('b'))
+  write(join(root, 'a/scripts/b/scripts/test'), 'x')
+  write(join(root, 'a/assets/data'), 'one\r\ntwo')
+  const old = createManifest(root)
+  expect(old.items.filter(s => s.scripts.some(x => x.file.endsWith('test')))).toHaveLength(1)
+  write(join(root, 'a/assets/data'), 'one\ntwo')
+  expect(auditManifest(createManifest(root), old).findings[0]?.code).toBe('resource-changed')
+})
