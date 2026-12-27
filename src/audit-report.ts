@@ -24,25 +24,42 @@ const advice: Record<string, [string, string]> = {
   'portable-description': ['填写 1 至 1024 字符的描述。', 'Supply a description of 1–1024 characters.'],
   'portable-metadata': ['metadata 的值须是字符串。', 'Use a string map for metadata.'],
   'portable-header': ['修复开头的 YAML 声明。', 'Fix the opening YAML header.'],
+  'missing-frontmatter': ['用两行 --- 包围文件开头的 YAML。', 'Wrap the opening YAML between two --- lines.'],
+  'missing-name-or-description': ['补齐非空的 name 与 description。', 'Supply nonempty name and description fields.'],
+  'invalid-name': ['核对名称长度、保留词和特殊字符。', 'Check name length, reserved words and punctuation.'],
+  'invalid-yaml': ['检查缩进、引号、重复键和字段类型。', 'Check indentation, quotes, duplicate keys and field types.'],
+  'frontmatter-ignored': ['先修正声明，宿主已忽略这些字段。', 'Fix the header. The host ignored these fields.'],
+  'description-from-body': ['补充 description，避免将正文首行用作摘要。', 'Add a description instead of relying on the opening line.'],
+  'reserved-folder': ['将自定义技能移出保留目录。', 'Move custom skills out of the reserved folder.'],
   hidden: ['目录隐藏，检查宿主的扫描范围。', 'Check whether hidden directories are scanned.'],
   nested: ['目录层级超出宿主的扫描范围。', 'Move the skill within the host scan depth.'],
 }
 
-function explanation(f: AuditFinding) {
-  const pair = advice[f.code] ?? ['按宿主规则检查技能声明。', 'Review the skill header against the host rules.']
+export function explanation(f: AuditFinding) {
+  const pair = (Object.hasOwn(advice, f.code) ? advice[f.code] : undefined) ?? ['按宿主规则检查技能声明。', 'Review the skill header against the host rules.']
   return pair[getLang() === 'zh' ? 0 : 1]
+}
+
+export function priorities(report: AuditReport) {
+  const counts = { error: 0, warning: 0, note: 0 }
+  for (const f of report.findings) counts[f.level]++
+  const rank = { error: 0, warning: 1, note: 2 }
+  const items = [...report.findings].sort((a, b) => Number(a.existing) - Number(b.existing) || rank[a.level] - rank[b.level])
+  return { counts, items }
 }
 
 export function auditText(report: AuditReport): string {
   const zh = getLang() === 'zh'
   const summary = zh ? `技能 ${report.count} 项，发现 ${report.findings.length} 项提示` : `${report.count} skills, ${report.findings.length} findings`
   const counts = report.compared ? `  +${report.added}  ~${report.changed}  -${report.removed}` : ''
-  const lines = report.findings.map(f => {
+  const { items, counts: c } = priorities(report)
+  const totals = zh ? `错误 ${c.error} · 警告 ${c.warning} · 提示 ${c.note}` : `Errors ${c.error} · Warnings ${c.warning} · Notes ${c.note}`
+  const lines = items.map(f => {
     const previous = f.existing ? zh ? ' (已有)' : ' (existing)' : ''
     const path = safeText(f.file + (f.script ? ' → scripts/' + f.script : f.resource ? ' → ' + f.resource : ''))
     return `[${f.level}] ${path}  ${f.code}${previous}  ${explanation(f)}`
   })
-  return [report.dialect + ' · ' + summary + counts, ...lines].join('\n')
+  return [report.dialect + ' · ' + summary + counts, totals, ...lines].join('\n')
 }
 
 export function auditSarif(report: AuditReport) {

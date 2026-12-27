@@ -74,3 +74,13 @@ it('separates strict portable checks from permissive host defaults', () => {
   expect(() => auditManifest(normal, strict)).toThrow()
   expect(parseManifest(JSON.stringify(strict))).toEqual(strict)
 })
+
+it('brings new errors to the front without mutating findings', () => {
+  const root = tmp()
+  const before = createManifest(root)
+  write(join(root, 'a/SKILL.md'), skill())
+  write(join(root, 'b/SKILL.md'), 'bad')
+  const report = auditManifest(createManifest(root), before)
+  expect(auditText(report).split('\n')[2]).toContain('missing-frontmatter')
+  expect(report.findings[0]?.code).toBe('skill-added')
+})
