@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { describe, it, expect } from 'vitest'
-import { auditManifest, createManifest, parseManifest, auditSarif, auditText } from '../src/index.js'
+import { auditManifest, createManifest, parseManifest, auditSarif, auditText, auditHtml } from '../src/index.js'
 import { tmp, write, skillMd } from './helpers.js'
 
 const skill = (name = 'demo') => skillMd({ name, description: 'Example workflow' })
@@ -111,4 +111,14 @@ it('credits a repaired file but never a deleted file', () => {
   expect(auditManifest(createManifest(tmp()), old).resolved).toEqual([])
   write(join(root, 'demo/SKILL.md'), skill())
   expect(auditManifest(createManifest(root), old).resolved).toEqual([{ file: 'demo/SKILL.md', code: 'missing-frontmatter' }])
+})
+
+it('renders a local report and escapes all file paths', () => {
+  const report = auditManifest(createManifest(tmp()))
+  report.findings[0]!.file = '<script>name</script>'
+  const html = auditHtml(report)
+  expect(html).toContain('&lt;script&gt;')
+  expect(html).not.toContain('<script>')
+  expect(html).toContain('default-src')
+  expect(html).toContain('需要处理')
 })

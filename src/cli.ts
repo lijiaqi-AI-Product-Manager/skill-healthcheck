@@ -7,6 +7,7 @@ import { runCheck, scanAndRecord, type CheckOptions } from './check.js'
 import { createManifest, dialects } from './manifest.js'
 import type { Dialect } from './frontmatter.js'
 import { parseManifest, auditManifest, auditFailed, thresholds } from './audit.js'
+import { auditHtml } from './audit-html.js'
 import { auditSarif, auditText } from './audit-report.js'
 import { nowMs } from './env.js'
 import { isLang, setLang, t } from './i18n.js'
@@ -27,6 +28,7 @@ async function main(argv: string[]): Promise<number> {
       'fail-on': { type: 'string' },
       'new-only': { type: 'boolean' },
       'sarif-prefix': { type: 'string' },
+      html: { type: 'boolean' },
       sarif: { type: 'boolean' },
       all: { type: 'boolean' },
       json: { type: 'boolean' },
@@ -93,13 +95,13 @@ async function main(argv: string[]): Promise<number> {
   const prefix = values['sarif-prefix']
   if (prefix !== undefined && (!values.sarif || /[\\:\x00-\x1f\x7f]/.test(prefix) ||
       prefix.split('/').some(p => !p || p === '.' || p === '..'))) throw new UsageError(t('cli.auditUsage'))
-  const auditFlags = values.baseline !== undefined || values['fail-on'] !== undefined || values['new-only'] || values.sarif
+  const auditFlags = values.baseline !== undefined || values['fail-on'] !== undefined || values['new-only'] || values.sarif || values.html
   if (command === 'snapshot' || command === 'audit') {
     const dialect = (values.dialect ?? 'codex') as Dialect
     const threshold = (values['fail-on'] ?? 'error') as typeof thresholds[number]
     if (rest.length !== 1 || !rest[0] || !dialects.includes(dialect) || !thresholds.includes(threshold)
         || (command === 'snapshot' && auditFlags) || (values['new-only'] && !values.baseline)
-        || (values.sarif && values.json) || values.baseline === ''
+        || ([values.sarif, values.json, values.html].filter(Boolean).length > 1) || values.baseline === ''
         || values.platform || values.profile || values.explain || values.repo || values.force || values.name || values.since) {
       throw new UsageError(t('cli.auditUsage'))
     }
@@ -123,7 +125,8 @@ async function main(argv: string[]): Promise<number> {
     }
     const report = auditManifest(manifest, baseline)
     const failed = auditFailed(report, threshold, values['new-only'])
-    console.log(values.sarif ? JSON.stringify(auditSarif(report, prefix), null, 2)
+    console.log(values.html ? auditHtml(report, threshold, values['new-only'])
+      : values.sarif ? JSON.stringify(auditSarif(report, prefix), null, 2)
       : values.json ? JSON.stringify({ ...report, threshold, failed, newOnly: Boolean(values['new-only']) }, null, 2) : auditText(report))
     return failed ? 1 : 0
   }
