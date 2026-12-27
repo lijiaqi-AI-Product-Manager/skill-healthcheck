@@ -51,3 +51,15 @@ it('checks local resource links, excluding examples and external URLs', () => {
   write(join(root, 'demo/references/my guide.md'), 'guide')
   expect(auditManifest(createManifest(root)).findings).toEqual([])
 })
+
+it.each([
+  ['policy: { allow_implicit_invocation: false }', 'manual-only'],
+  ['policy: { allow_implicit_invocation: "false" }', 'invalid-policy'],
+  ['policy: [', 'invalid-policy'],
+])('reviews Codex invocation settings %s', (config, code) => {
+  const root = tmp()
+  write(join(root, 'demo/SKILL.md'), skill())
+  write(join(root, 'demo/agents/openai.yaml'), config)
+  expect(createManifest(root).items[0]?.diagnostics).toEqual([code])
+  expect(createManifest(root, 'claude-code').items[0]?.diagnostics).not.toContain(code)
+})

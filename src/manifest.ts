@@ -1,5 +1,6 @@
 /** Portable, local-only project inventories. This module never invokes Git, reads
  * a user profile, evaluates scripts, follows links or stores instruction text. */
+import { parse } from 'yaml'
 import { createHash } from 'node:crypto'
 import { lstatSync, readFileSync, readdirSync } from 'node:fs'
 import { basename, join, resolve, relative, sep } from 'node:path'
@@ -79,6 +80,7 @@ export function createManifest(directory: string, dialect: Dialect = 'codex'): S
       scripts.set(owner, list)
     }
   }
+  const policies = new Map<string, 'manual-only' | 'invalid-policy'>()
   const resources = new Map<string, ManifestItem['scripts']>()
   for (const file of [...files].sort()) {
     const parts = file.split('/')
@@ -87,7 +89,19 @@ export function createManifest(directory: string, dialect: Dialect = 'codex'): S
       if (!paths.has(owner) || (!owner && !manifests.includes('SKILL.md'))) continue
       if (['references', 'assets', 'agents', 'templates'].includes(parts[i]!)) {
         const list = resources.get(owner) ?? []
-        list.push({ file: parts.slice(i).join('/'), digest: hash(read(file)) })
+        const content = read(file)
+        const local = parts.slice(i).join('/')
+        list.push({ file: local, digest: hash(content) })
+        if (dialect === 'codex' && local === 'agents/openai.yaml') {
+          try {
+            const doc = parse(new TextDecoder('utf-8', { fatal: true }).decode(content), { maxAliasCount: 20 })
+            const value = doc?.policy?.allow_implicit_invocation
+            if (!doc || typeof doc !== 'object' || Array.isArray(doc) ||
+                ('policy' in doc && (!doc.policy || typeof doc.policy !== 'object' || Array.isArray(doc.policy))) ||
+                (value !== undefined && typeof value !== 'boolean')) policies.set(owner, 'invalid-policy')
+            else if (value === false) policies.set(owner, 'manual-only')
+          } catch { policies.set(owner, 'invalid-policy') }
+        }
         resources.set(owner, list)
       }
       break
@@ -106,6 +120,8 @@ export function createManifest(directory: string, dialect: Dialect = 'codex'): S
     }
     if (dialect !== 'dsh' && parts.some(part => part.startsWith('.'))) item.diagnostics.push('hidden')
     if (dialect === 'claude-code' && dir.toLowerCase() === 'synced') item.diagnostics.push('reserved-folder')
+    const policy = policies.get(dir)
+    if (policy) item.diagnostics.push(policy)
     if (!parsed.ok) item.diagnostics.push(parsed.code)
     else {
       const { name, description, whenToUse, invocation, notes } = parsed.skill
