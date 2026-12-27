@@ -122,3 +122,12 @@ it('renders a local report and escapes all file paths', () => {
   expect(html).toContain('default-src')
   expect(html).toContain('需要处理')
 })
+
+it('labels the metric visualization without relying on color', () => {
+  const root = tmp()
+  write(join(root, 'demo/SKILL.md'), skill())
+  const html = auditHtml(auditManifest(createManifest(root)))
+  expect(html).toContain('<dd>0</dd>')
+  expect(html).not.toContain('NaN')
+  expect(html).toContain('Copyright (c) 2025 Hugeicons')
+})

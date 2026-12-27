@@ -1,3 +1,4 @@
+import { icons, credit } from './icons.js'
 import { auditFailed, type AuditReport, type thresholds } from './audit.js'
 import { explanation, priorities } from './audit-report.js'
 import { getLang } from './i18n.js'
@@ -22,6 +23,15 @@ article:last-child{padding-bottom:0}
 small{font-weight:650;font-size:13px;color:#5448b0}
 .error{color:#ac2444}.warning{color:#924800}
 code{display:block;font-size:15px;margin:6px 0;font-weight:600}
+header svg{width:34px;height:34px;color:#5745cf}
+.hero{display:flex;align-items:center;justify-content:space-between;gap:32px}
+.meter{display:flex;gap:22px;align-items:center;min-width:240px}
+.ring{flex-shrink:0;width:122px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center}
+.ring strong{font-size:30px;background:#f8f9fc;width:94px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center}
+dl{margin:0;flex:1}dl div{display:flex;align-items:center;gap:10px;padding:3px 0}
+dt{display:flex;align-items:center;gap:8px;font-size:14px}dt:before{content:"";width:10px;height:10px;background:var(--dot);border-radius:50%}
+dd{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:700}
+@media(max-width:700px){.hero{align-items:stretch;flex-direction:column;gap:20px}.meter{max-width:320px;min-width:0}.ring{width:94px}.ring strong{width:72px;font-size:22px}}
 footer{padding-top:24px;color:#505d75;font-size:14px}
 `
 
@@ -29,8 +39,15 @@ export function auditHtml(report: AuditReport, threshold: typeof thresholds[numb
   const failed = auditFailed(report, threshold, newOnly)
   const zh = getLang() === 'zh'
   const t = (cn: string, en: string) => zh ? cn : en
-  const { items } = priorities(report)
+  const { items, counts } = priorities(report)
   const labels = { error: t('错误', 'Error'), warning: t('警告', 'Warning'), note: t('提示', 'Note') }
+  const end = items.length || 1
+  const a = counts.error * 100 / end
+  const b = (counts.error + counts.warning) * 100 / end
+  const palette = { error: '#cf3b59', warning: '#d58717', note: '#6555d5' }
+  const chart = items.length ? `conic-gradient(${palette.error} ${a}%,${palette.warning} ${a}% ${b}%,${palette.note} ${b}%)` : '#d7dee9'
+  const meter = `<div class="meter"><div class="ring" aria-hidden="true" style="background:${chart}"><strong>${items.length}</strong></div>
+    <dl>${(['error', 'warning', 'note'] as const).map(k => `<div style="--dot:${palette[k]}"><dt>${labels[k]}</dt><dd>${counts[k]}</dd></div>`).join('')}</dl></div>`
   const title = failed ? t('需要处理', 'Review required') : t('通过当前门槛', 'Policy passed')
   const rows = items.map(f => {
     const child = f.script ? 'scripts/' + f.script : f.resource
@@ -42,9 +59,9 @@ export function auditHtml(report: AuditReport, threshold: typeof thresholds[numb
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} · Skill Healthcheck</title>
 <style>${css}</style></head><body><main>
-<header>Skill Healthcheck <span>${esc(report.dialect)} / ${t('离线审核', 'Offline audit')}</span></header>
-<div class="hero"><h1>${title}</h1><p>${report.count} ${t('项技能', 'skills')} · ${t('阻断门槛', 'Fail on')} ${threshold} · ${newOnly ? t('只看新增', 'New only') : t('全部问题', 'All findings')}</p></div>
+<header>${icons.brand}Skill Healthcheck <span>${esc(report.dialect)} / ${t('离线审核', 'Offline audit')}</span></header>
+<div class="hero"><div><h1>${title}</h1><p>${report.count} ${t('项技能', 'skills')} · ${t('阻断门槛', 'Fail on')} ${threshold} · ${newOnly ? t('只看新增', 'New only') : t('全部问题', 'All findings')}</p></div>${meter}</div>
 <section><h2>${t('审核结果', 'Findings')} · ${items.length}</h2>${rows || t('本次检查没有发现问题。', 'No findings in this scan.')}</section>
 <footer>${t('包含相对路径，分享前请核对。', 'Includes relative paths. Review before sharing.')}</footer>
-</main></body></html>`
+</main>${credit}</body></html>`
 }
