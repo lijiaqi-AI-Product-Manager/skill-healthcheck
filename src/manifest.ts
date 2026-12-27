@@ -13,6 +13,7 @@ export interface ManifestItem {
   catalogHash?: string
   digest: string
   scripts: { file: string; digest: string }[]
+  resources?: { file: string; digest: string }[]
   diagnostics: string[]
 }
 export interface SkillManifest {
@@ -74,6 +75,20 @@ export function createManifest(directory: string, dialect: Dialect = 'codex'): S
       scripts.set(owner, list)
     }
   }
+  const resources = new Map<string, ManifestItem['scripts']>()
+  for (const file of [...files].sort()) {
+    const parts = file.split('/')
+    for (let i = parts.length - 2; i >= 0; i--) {
+      const owner = parts.slice(0, i).join('/')
+      if (!paths.has(owner) || (!owner && !manifests.includes('SKILL.md'))) continue
+      if (['references', 'assets', 'agents', 'templates'].includes(parts[i]!)) {
+        const list = resources.get(owner) ?? []
+        list.push({ file: parts.slice(i).join('/'), digest: hash(read(file)) })
+        resources.set(owner, list)
+      }
+      break
+    }
+  }
   const items = manifests.sort().map((file): ManifestItem => {
     const data = read(file)
     const raw = normalize(new TextDecoder('utf-8', { fatal: true }).decode(data))
@@ -81,6 +96,7 @@ export function createManifest(directory: string, dialect: Dialect = 'codex'): S
     const dir = parts.slice(0, -1).join('/')
     const parsed = parseSkillText(raw, { dialect, dirName: parts.at(-2) ?? basename(base) })
     const item: ManifestItem = { file, digest: hash(raw), scripts: dir || file === 'SKILL.md' ? scripts.get(dir) ?? [] : [], diagnostics: [] }
+    if (dir || file === 'SKILL.md') item.resources = resources.get(dir) ?? []
     if (dialect === 'codex' ? parts.length > CODEX_SCAN_DEPTH : parts.length !== 2 && !(dialect === 'dsh' && !dir)) {
       item.diagnostics.push('nested')
     }

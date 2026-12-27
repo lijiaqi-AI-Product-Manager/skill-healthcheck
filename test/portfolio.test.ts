@@ -23,3 +23,22 @@ describe('single skill audit', () => {
     expect(createManifest(root, 'dsh').items[0]?.scripts).toEqual([])
   })
 })
+
+it('reviews bundled files without leaking their contents or alarming legacy users', () => {
+  const root = tmp()
+  write(join(root, 'demo/SKILL.md'), skill())
+  const ref = join(root, 'demo/references/setup.md')
+  write(ref, 'untouched')
+  const before = parseManifest(JSON.stringify(createManifest(root)))
+  write(ref, 'sensitive material')
+  write(join(root, 'demo/agents/openai.yaml'), 'policy: {}')
+  const now = createManifest(root)
+  const changes = auditManifest(now, before)
+  expect(changes.changed).toBe(1)
+  expect(changes.findings.map(f => f.code)).toEqual(['resource-added', 'resource-changed'])
+  expect(auditText(changes)).toContain('references/setup.md')
+  expect(JSON.stringify(now)).not.toContain('sensitive material')
+  expect(auditManifest(before, now).findings.map(f => f.code)).toContain('resource-removed')
+  delete before.items[0]!.resources
+  expect(auditManifest(now, before).findings).toEqual([])
+})

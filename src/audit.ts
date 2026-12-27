@@ -6,6 +6,7 @@ export interface AuditFinding {
   code: string
   level: AuditLevel
   script?: string
+  resource?: string
   existing: boolean
 }
 export interface AuditReport {
@@ -38,6 +39,7 @@ export function parseManifest(text: string): SkillManifest {
   }
   for (const item of doc.items) {
     if (!validDigest(item.digest) || !uniqueFiles(item.scripts) || !item.scripts.every(s => validDigest(s.digest))
+      || (item.resources !== undefined && (!uniqueFiles(item.resources) || !item.resources.every(s => validDigest(s.digest))))
       || (item.nameHash !== undefined && !validDigest(item.nameHash))
       || (item.catalogHash !== undefined && !validDigest(item.catalogHash))
       || !Array.isArray(item.diagnostics) || !item.diagnostics.every(code => typeof code === 'string' && /^[a-z-]{1,80}$/.test(code))) {
@@ -73,6 +75,15 @@ export function auditManifest(current: SkillManifest, baseline?: SkillManifest):
       findings.push({ file, code: 'skill-added', level: 'note', existing: false })
     }
     const edits = compareScripts(item, old)
+    if (old?.resources && item.resources) {
+      const before = new Map(old.resources.map(r => [r.file, r.digest]))
+      for (const r of item.resources) {
+        if (before.get(r.file) !== r.digest) edits.push({ file, resource: r.file,
+          code: before.has(r.file) ? 'resource-changed' : 'resource-added', level: 'warning', existing: false })
+        before.delete(r.file)
+      }
+      for (const resource of before.keys()) edits.push({ file, resource, code: 'resource-removed', level: 'warning', existing: false })
+    }
     if (old && (old.digest !== item.digest || edits.length > 0)) {
       changed++
       if (old.nameHash !== item.nameHash) findings.push({ file, code: 'name-changed', level: 'error', existing: false })

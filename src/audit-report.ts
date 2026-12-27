@@ -3,6 +3,9 @@ import { safeText } from './report.js'
 import type { AuditFinding, AuditReport } from './audit.js'
 
 const advice: Record<string, [string, string]> = {
+  'resource-changed': ['复核配套文件内容及用途。', 'Review the changed supporting file.'],
+  'resource-added': ['确认新文件的来源和用途。', 'Confirm the new file’s source and purpose.'],
+  'resource-removed': ['核对引用是否仍然有效。', 'Check for references to the removed file.'],
   'empty-scan': ['没有发现技能，检查目录和宿主类型。', 'No skills found. Check the root and dialect.'],
   'name-changed': ['名称有变，核对调用入口。', 'Check references to the renamed skill.'],
   'catalog-changed': ['核对触发描述和调用权限。', 'Review the trigger and invocation policy.'],
@@ -29,7 +32,7 @@ export function auditText(report: AuditReport): string {
   const counts = report.compared ? `  +${report.added}  ~${report.changed}  -${report.removed}` : ''
   const lines = report.findings.map(f => {
     const previous = f.existing ? zh ? ' (已有)' : ' (existing)' : ''
-    const path = safeText(f.file + (f.script ? ' → scripts/' + f.script : ''))
+    const path = safeText(f.file + (f.script ? ' → scripts/' + f.script : f.resource ? ' → ' + f.resource : ''))
     return `[${f.level}] ${path}  ${f.code}${previous}  ${explanation(f)}`
   })
   return [report.dialect + ' · ' + summary + counts, ...lines].join('\n')
@@ -44,7 +47,7 @@ export function auditSarif(report: AuditReport) {
       results: report.findings.map(f => ({
         ruleId: f.code,
         level: f.level,
-        message: { text: explanation(f) + (f.script ? ' (scripts/' + safeText(f.script) + ')' : '') },
+        message: { text: explanation(f) + (f.script ? ' (scripts/' + safeText(f.script) + ')' : f.resource ? ' (' + safeText(f.resource) + ')' : '') },
         ...(report.compared ? { baselineState: f.existing ? 'unchanged' : 'new' } : {}),
         ...(f.file === '.' ? {} : { locations: [{ physicalLocation: {
           artifactLocation: { uri: f.file.split('/').map(encodeURIComponent).join('/') },
