@@ -42,3 +42,12 @@ it('reviews bundled files without leaking their contents or alarming legacy user
   delete before.items[0]!.resources
   expect(auditManifest(now, before).findings).toEqual([])
 })
+
+it('checks local resource links, excluding examples and external URLs', () => {
+  const root = tmp()
+  const put = (body: string) => write(join(root, 'demo/SKILL.md'), skillMd({ name: 'demo', description: 'links' }, body))
+  put('[guide](./references/my%20guide.md#topic) [site](https://example.org) `[x](scripts/test)`')
+  expect(auditManifest(createManifest(root)).findings[0]).toMatchObject({ code: 'missing-reference', level: 'warning' })
+  write(join(root, 'demo/references/my guide.md'), 'guide')
+  expect(auditManifest(createManifest(root)).findings).toEqual([])
+})

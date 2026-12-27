@@ -34,6 +34,7 @@ export function createManifest(directory: string, dialect: Dialect = 'codex'): S
   if (!lstatSync(base).isDirectory()) throw new Error('Expected a skills directory')
   const manifests: string[] = []
   const files = new Set<string>()
+  const directories = new Set<string>()
   let count = 0
   let bytes = 0
   function walk(dir: string, depth: number) {
@@ -45,7 +46,10 @@ export function createManifest(directory: string, dialect: Dialect = 'codex'): S
       const path = join(dir, part)
       const info = lstatSync(path)
       if (info.isSymbolicLink()) throw new Error('Linked content cannot be audited')
-      if (info.isDirectory()) walk(path, depth + 1)
+      if (info.isDirectory()) {
+        directories.add(relative(base, path).split(sep).join('/'))
+        walk(path, depth + 1)
+      }
       else if (info.isFile()) {
         const file = relative(base, path).split(sep).join('/')
         files.add(file)
@@ -105,6 +109,21 @@ export function createManifest(directory: string, dialect: Dialect = 'codex'): S
     if (!parsed.ok) item.diagnostics.push(parsed.code)
     else {
       const { name, description, whenToUse, invocation, notes } = parsed.skill
+      if (dir || file === 'SKILL.md') {
+        const body = parsed.skill.body.replace(/```[^]*?(?:```|$)|~~~[^]*?(?:~~~|$)|`[^`\n]*`/g, '')
+        for (const match of body.matchAll(/\]\(\s*(?:<([^>\n]+)>|([^\s)]+))(?:\s+"[^"\n]*")?\s*\)/g)) {
+          const target = (match[1] ?? match[2] ?? '').split(/[?#]/, 1)[0]!
+          if (!target || /^(?:[a-z]+:|[/$~{])/i.test(target)) continue
+          let path: string
+          try { path = decodeURIComponent(target).replace(/^(\.\/)+/, '') } catch { continue }
+          if (!/^(scripts|references|assets|agents|templates)\//.test(path)) continue
+          const local = (dir ? dir + '/' : '') + path.replace(/\/$/, '')
+          if (!files.has(local) && !directories.has(local)) {
+            item.diagnostics.push('missing-reference')
+            break
+          }
+        }
+      }
       item.nameHash = hash(name)
       item.catalogHash = hash(JSON.stringify([name, description, whenToUse, invocation]))
       for (const note of notes ?? []) item.diagnostics.push(note.code)

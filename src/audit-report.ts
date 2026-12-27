@@ -17,6 +17,7 @@ const advice: Record<string, [string, string]> = {
   'skill-removed': ['确认删除是否符合预期。', 'Confirm this removal is intended.'],
   'duplicate-name': ['同一宿主下名称重复，核对优先级。', 'Check precedence for duplicate names.'],
   'manual-only': ['仅允许手动调用。', 'Manual invocation only.'],
+  'missing-reference': ['检查正文中指向配套目录的链接及大小写。', 'Check local support links and filename case.'],
   hidden: ['目录隐藏，检查宿主的扫描范围。', 'Check whether hidden directories are scanned.'],
   nested: ['目录层级超出宿主的扫描范围。', 'Move the skill within the host scan depth.'],
 }

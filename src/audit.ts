@@ -52,6 +52,7 @@ export function parseManifest(text: string): SkillManifest {
 function level(code: string): AuditLevel {
   switch (code) {
     case 'manual-only': return 'note'
+    case 'missing-reference':
     case 'description-from-body': return 'warning'
     default: return 'error'
   }
