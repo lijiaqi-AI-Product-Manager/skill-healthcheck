@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.0
+
+- Review local skills in a bilingual, script-free HTML report. Filter by severity and compare repairs.
+- Track bundled files, missing links and Codex invocation policy. Add optional portability checks.
+- Map SARIF results to repository paths. Run stateless inventory listings and workspace audits in dsh.
+- Existing 2.0 snapshots still work. Rebuild on a trusted revision for resource tracking. See [audit guide](docs/audit.md).
+
 ## 2.0.0
 
 - Compare project-local skills with portable snapshots and optional CI thresholds. JSON and SARIF reports include relative paths and diagnostic codes.

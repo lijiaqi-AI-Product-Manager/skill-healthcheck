@@ -34,9 +34,9 @@ The default `--fail-on error` returns 1 for errors. `warning` includes errors, `
 
 ## Data and limits
 
-- Snapshot schema `skill-healthcheck/1`. The report schema is `skill-healthcheck/audit/1`. SARIF 2.1.0 artifact paths are relative to the scanned root. Set the analysis base accordingly.
+- Snapshot schema `skill-healthcheck/1`. The report schema is `skill-healthcheck/audit/1`. SARIF 2.1.0 artifact paths are relative to the scanned root. Set the analysis base accordingly or specify `--sarif-prefix .agents/skills` to locate results from the repository root.
 - Files are read locally. No sessions, Git operations, registries, model requests, journal writes, or script execution. Relative filenames can still identify an internal project. Digests can be matched against known text. Review reports before sharing.
-- Manifests use decoded UTF-8 with CRLF normalized. Script digests cover raw bytes, including line endings. Other resources, such as data under `references/`, are outside this comparison. Folder linting cannot prove that a script is safe or that an agent will choose the skill.
+- Manifests use decoded UTF-8 with CRLF normalized. Script digests cover raw bytes, including line endings. The same byte-level comparison covers files under `references/`, `assets/`, `agents/` and `templates/`. Other folders are outside this comparison. Folder linting cannot prove that a script is safe or that an agent will choose the skill.
 - The scanner skips `.git` and `node_modules`. Links, special files, excessive depth, non-portable paths and unreadable inputs stop the scan. Maximum depth 24, 20,000 entries, 4 MiB per hashed input, 64 MiB combined and 16 MiB for a baseline.
 - Use `check --local-only` for the current installation. It reads installed manifests and host configuration without session backfill, Git or remote checks, or recording. Ordinary `check --offline` still reads sessions and records local history.
 
@@ -45,3 +45,18 @@ The default `--fail-on error` returns 1 for errors. `warning` includes errors, `
 先在已核对的版本中执行 `snapshot`，把清单放到扫描目录以外。换到候选版本，在同一个相对路径执行 `audit`。两次要指定相同的宿主类型。脚本有改动时，使用 `--fail-on warning` 可以让检查返回非零退出码。已有问题很多时，添加 `--new-only` 可只因新问题拦截，旧问题仍会展示。没有基线时只检查当前目录，无法判断文件是否被删。
 
 只想检查本机安装情况时，使用 `skill-healthcheck check --local-only`。普通离线模式仍会读会话并更新本机历史。清单保留相对路径和摘要，公开分享前请先检查文件名。
+
+## Reading the 2.1 report
+
+```sh
+skill-healthcheck audit .agents/skills --baseline approved.json --new-only --html > review.html
+skill-healthcheck audit .agents/skills --sarif --sarif-prefix .agents/skills > review.sarif
+```
+
+Use a UTF-8 shell. Open the HTML file directly. Arrow keys switch between available filters. Print shows the full list. The decision is computed before filtering. A repaired rule is recorded under `resolved` only when the file is still present. Review relative paths before sharing.
+
+A 2.0 baseline has no resource history. The advisory count `untrackedResources` identifies matched manifests with that gap. Regenerate on the trusted checkout. New resource differences are warnings. The scanner checks ordinary inline Markdown links to local support folders, without following external links. This is a heuristic, not a Markdown renderer. Codex invocation policy is read from `agents/openai.yaml`. An invalid policy is an error.
+
+Add `--portable` on both sides to check declared names, folder names, descriptions and string metadata against a subset of the [Agent Skills specification](https://agentskills.io/specification). Keep the same host dialect. These checks supplement the host parser and cannot certify every client. The library equivalent is `createManifest(directory, dialect, true)`.
+
+Offline icons use [Hugeicons Free 4.5.2](https://www.npmjs.com/package/@hugeicons/core-free-icons/v/4.5.2), MIT. Each HTML export includes the license.

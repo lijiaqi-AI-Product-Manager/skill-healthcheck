@@ -60,7 +60,17 @@ why "为什么它现在不用中文回答我了" → 回复语言变了（不用
 
 输出语言跟随系统，`--lang zh` 或 `--lang en` 可以指定。（上面是 `npm run demo -- --lang zh` 的真实输出：两个技能来自本地 git 仓库，会话日志是合成的。）
 
-## 2.0 新增 · 在更新技能之前看清改动
+## 2.1 离线审核报告
+
+在已有 .agents/skills 的项目中，使用 UTF-8 终端生成报告。直接打开文件即可查看修复建议，无需联网或运行脚本。发现错误时命令返回 1，报告仍会生成。
+
+```sh
+skill-healthcheck audit .agents/skills --html --lang zh > review.html
+```
+
+对照旧版快照时仍能比较技能声明与脚本。要跟踪 references、assets、agents、templates 下的配套文件，请在可信版本上重新生成快照。跨平台规范检查需要在 snapshot 和 audit 两边同时加 `--portable`。本机清单可用 `ls --local-only`，在 dsh 内可用 `/skill-healthcheck audit`。分享报告前请核对项目相对路径。
+
+## 在更新技能之前看清改动
 
 只检查本机安装情况，用 `skill-healthcheck check --local-only`。它不读取会话、不写历史、不联网。要对比两个版本，先在已确认的版本里生成清单，更新文件后再跑第二条命令。
 
