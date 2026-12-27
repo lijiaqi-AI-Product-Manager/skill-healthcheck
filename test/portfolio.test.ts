@@ -152,3 +152,16 @@ it('shows resolved issues only when compared and escaped', () => {
   expect(html).toContain('<details>')
   expect(auditHtml(auditManifest(old))).not.toContain('<details>')
 })
+
+it('rejects visually misleading baselines before any comparison', () => {
+  const root = tmp()
+  write(join(root, 'demo/SKILL.md'), skill())
+  const doc = createManifest(root)
+  for (const file of ['bad\u202e/SKILL.md', '\ud800/SKILL.md']) {
+    doc.items[0]!.file = file
+    expect(() => parseManifest(JSON.stringify(doc))).toThrow()
+  }
+  doc.items[0]!.file = 'demo/SKILL.md'
+  doc.items[0]!.diagnostics = ['hidden', 'hidden']
+  expect(() => parseManifest(JSON.stringify(doc))).toThrow()
+})

@@ -44,7 +44,7 @@ export function createManifest(directory: string, dialect: Dialect = 'codex', po
     for (const part of readdirSync(dir).sort()) {
       if (ignore.has(part)) continue
       if (++count > limits.entries) throw new Error('Skill tree is too large')
-      if (/[\\:\x00-\x1f\x7f]/.test(part)) throw new Error('Non-portable path in skill tree')
+      if (/[\\:\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069]/.test(part) || /[\uD800-\uDFFF]/u.test(part)) throw new Error('Non-portable path in skill tree')
       const path = join(dir, part)
       const info = lstatSync(path)
       if (info.isSymbolicLink()) throw new Error('Linked content cannot be audited')

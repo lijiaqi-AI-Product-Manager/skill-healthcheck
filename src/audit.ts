@@ -23,7 +23,8 @@ export interface AuditReport {
 
 const validDigest = (v: unknown) => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v)
 function validFile(v: unknown): v is string {
-  return typeof v === 'string' && v.length <= 4096 && !/[\x00-\x1f\x7f\\:]/.test(v)
+  return typeof v === 'string' && v.length <= 4096 && !/[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069\\:]/.test(v)
+    && !/[\uD800-\uDFFF]/u.test(v)
     && v.split('/').every(part => part && part !== '.' && part !== '..')
 }
 function uniqueFiles(items: unknown): boolean {
@@ -38,14 +39,18 @@ export function parseManifest(text: string): SkillManifest {
   if (doc?.schema !== 'skill-healthcheck/1' || !dialects.includes(doc.dialect) || (doc.portable !== undefined && doc.portable !== true) || !uniqueFiles(doc.items)) {
     throw new Error('Invalid skill baseline')
   }
+  let entries = doc.items.length
   for (const item of doc.items) {
     if (!validDigest(item.digest) || !uniqueFiles(item.scripts) || !item.scripts.every(s => validDigest(s.digest))
       || (item.resources !== undefined && (!uniqueFiles(item.resources) || !item.resources.every(s => validDigest(s.digest))))
       || (item.nameHash !== undefined && !validDigest(item.nameHash))
       || (item.catalogHash !== undefined && !validDigest(item.catalogHash))
-      || !Array.isArray(item.diagnostics) || !item.diagnostics.every(code => typeof code === 'string' && /^[a-z-]{1,80}$/.test(code))) {
+      || !Array.isArray(item.diagnostics) || item.diagnostics.length > 64 || new Set(item.diagnostics).size !== item.diagnostics.length
+      || !item.diagnostics.every(code => typeof code === 'string' && /^[a-z-]{1,80}$/.test(code))) {
       throw new Error('Invalid skill baseline entry')
     }
+    entries += item.scripts.length + (item.resources?.length ?? 0)
+    if (entries > limits.entries * limits.depth) throw new Error('Too many baseline entries')
   }
   return doc
 }
