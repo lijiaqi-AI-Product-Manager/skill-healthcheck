@@ -32,6 +32,19 @@ dl{margin:0;flex:1}dl div{display:flex;align-items:center;gap:10px;padding:3px 0
 dt{display:flex;align-items:center;gap:8px;font-size:14px}dt:before{content:"";width:10px;height:10px;background:var(--dot);border-radius:50%}
 dd{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:700}
 @media(max-width:700px){.hero{align-items:stretch;flex-direction:column;gap:20px}.meter{max-width:320px;min-width:0}.ring{width:94px}.ring strong{width:72px;font-size:22px}}
+fieldset{margin:0 0 20px;padding:0;display:flex;flex-wrap:wrap;gap:6px;border:0;min-width:0}
+legend{font-weight:650;margin-bottom:10px;padding:0}
+label{display:flex;gap:6px;align-items:center;min-height:44px;padding:7px 14px;border-radius:40px;background:#eef0f7;color:#414e67;cursor:pointer}
+input{accent-color:#5448b0;margin:0}
+label:has(:checked){background:#e5e1ff;color:#372391;font-weight:650}
+label:has(:focus-visible),summary:focus-visible{outline:3px solid #5745cf;outline-offset:3px}
+@media screen{
+section:has(#error:checked) article:not([data-level=error]),
+section:has(#warning:checked) article:not([data-level=warning]),
+section:has(#note:checked) article:not([data-level=note]),
+section:has(#fresh:checked) article[data-old=true]{display:none}
+}
+@media print{main{padding:0}fieldset,.ring{display:none}body,section{background:white}section{padding:0;border:0}}
 footer{padding-top:24px;color:#505d75;font-size:14px}
 `
 
@@ -49,10 +62,17 @@ export function auditHtml(report: AuditReport, threshold: typeof thresholds[numb
   const meter = `<div class="meter"><div class="ring" aria-hidden="true" style="background:${chart}"><strong>${items.length}</strong></div>
     <dl>${(['error', 'warning', 'note'] as const).map(k => `<div style="--dot:${palette[k]}"><dt>${labels[k]}</dt><dd>${counts[k]}</dd></div>`).join('')}</dl></div>`
   const title = failed ? t('需要处理', 'Review required') : t('通过当前门槛', 'Policy passed')
+  const filters = [
+    ['all', t('全部', 'All'), items.length], ['error', labels.error, counts.error],
+    ['warning', labels.warning, counts.warning], ['note', labels.note, counts.note],
+    ['fresh', t('新增', 'New'), report.compared ? items.filter(f => !f.existing).length : 0],
+  ] as const
+  const bar = items.length ? `<fieldset><legend>${t('筛选结果', 'Filter results')}</legend>${filters.filter(x => x[2]).map(([id, label, n]) =>
+    `<label><input id="${id}" type="radio" name="filter" ${id === 'all' ? 'checked' : ''}>${label} ${n}</label>`).join('')}</fieldset>` : ''
   const rows = items.map(f => {
     const child = f.script ? 'scripts/' + f.script : f.resource
     const path = f.file + (child ? ' → ' + child : '')
-    return `<article><small class="${esc(f.level)}">${labels[f.level]} · ${esc(f.code)}${f.existing ? t(' · 已有', ' · Existing') : ''}</small>
+    return `<article data-level="${esc(f.level)}" data-old="${Boolean(f.existing)}"><small class="${esc(f.level)}">${labels[f.level]} · ${esc(f.code)}${f.existing ? t(' · 已有', ' · Existing') : ''}</small>
       <code>${esc(path)}</code><p>${esc(explanation(f))}</p></article>`
   }).join('')
   return `<!doctype html><html lang="${zh ? 'zh-CN' : 'en'}"><head><meta charset="utf-8">
@@ -61,7 +81,7 @@ export function auditHtml(report: AuditReport, threshold: typeof thresholds[numb
 <style>${css}</style></head><body><main>
 <header>${icons.brand}Skill Healthcheck <span>${esc(report.dialect)} / ${t('离线审核', 'Offline audit')}</span></header>
 <div class="hero"><div><h1>${title}</h1><p>${report.count} ${t('项技能', 'skills')} · ${t('阻断门槛', 'Fail on')} ${threshold} · ${newOnly ? t('只看新增', 'New only') : t('全部问题', 'All findings')}</p></div>${meter}</div>
-<section><h2>${t('审核结果', 'Findings')} · ${items.length}</h2>${rows || t('本次检查没有发现问题。', 'No findings in this scan.')}</section>
+<section><h2>${t('审核结果', 'Findings')} · ${items.length}</h2>${bar}${rows || t('本次检查没有发现问题。', 'No findings in this scan.')}</section>
 <footer>${t('包含相对路径，分享前请核对。', 'Includes relative paths. Review before sharing.')}</footer>
 </main>${credit}</body></html>`
 }

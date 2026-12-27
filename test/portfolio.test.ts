@@ -131,3 +131,11 @@ it('labels the metric visualization without relying on color', () => {
   expect(html).not.toContain('NaN')
   expect(html).toContain('Copyright (c) 2025 Hugeicons')
 })
+
+it('offers only meaningful filters in the script-free view', () => {
+  const html = auditHtml(auditManifest(createManifest(tmp())))
+  expect(html).toContain('id="error"')
+  expect(html).not.toContain('id="warning"')
+  expect(html).toContain('name="filter" checked')
+  expect(html).toContain('@media print')
+})
