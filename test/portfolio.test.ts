@@ -84,3 +84,14 @@ it('brings new errors to the front without mutating findings', () => {
   expect(auditText(report).split('\n')[2]).toContain('missing-frontmatter')
   expect(report.findings[0]?.code).toBe('skill-added')
 })
+
+it('locates edits in the repository rather than the scanned subfolder', () => {
+  const root = tmp()
+  write(join(root, 'demo/SKILL.md'), skill())
+  const old = createManifest(root)
+  write(join(root, 'demo/scripts/run #1.sh'), 'test')
+  const r = auditManifest(createManifest(root), old)
+  expect(auditSarif(r, '.agents/skills').runs[0]!.results[0]!.locations![0]!.physicalLocation.artifactLocation.uri)
+    .toBe('.agents/skills/demo/scripts/run%20%231.sh')
+  expect(() => auditSarif(r, '../bad')).toThrow()
+})

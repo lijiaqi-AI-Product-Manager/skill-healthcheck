@@ -62,7 +62,15 @@ export function auditText(report: AuditReport): string {
   return [report.dialect + ' · ' + summary + counts, totals, ...lines].join('\n')
 }
 
-export function auditSarif(report: AuditReport) {
+export function auditSarif(report: AuditReport, prefix = '') {
+  if (prefix && (/[\\:\x00-\x1f\x7f]/.test(prefix) || prefix.split('/').some(p => !p || p === '.' || p === '..'))) {
+    throw new RangeError('Invalid SARIF prefix')
+  }
+  function uri(f: AuditFinding) {
+    const child = f.script ? 'scripts/' + f.script : f.resource
+    const path = child && !f.code.endsWith('-removed') ? f.file.slice(0, f.file.lastIndexOf('/') + 1) + child : f.file
+    return (prefix ? prefix + '/' + path : path).split('/').map(encodeURIComponent).join('/')
+  }
   return {
     version: '2.1.0',
     $schema: 'https://json.schemastore.org/sarif-2.1.0.json',
@@ -74,7 +82,7 @@ export function auditSarif(report: AuditReport) {
         message: { text: explanation(f) + (f.script ? ' (scripts/' + safeText(f.script) + ')' : f.resource ? ' (' + safeText(f.resource) + ')' : '') },
         ...(report.compared ? { baselineState: f.existing ? 'unchanged' : 'new' } : {}),
         ...(f.file === '.' ? {} : { locations: [{ physicalLocation: {
-          artifactLocation: { uri: f.file.split('/').map(encodeURIComponent).join('/') },
+          artifactLocation: { uri: uri(f) },
         } }] }),
       })),
     }],

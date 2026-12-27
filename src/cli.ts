@@ -26,6 +26,7 @@ async function main(argv: string[]): Promise<number> {
       baseline: { type: 'string' },
       'fail-on': { type: 'string' },
       'new-only': { type: 'boolean' },
+      'sarif-prefix': { type: 'string' },
       sarif: { type: 'boolean' },
       all: { type: 'boolean' },
       json: { type: 'boolean' },
@@ -81,6 +82,9 @@ async function main(argv: string[]): Promise<number> {
   const [command = 'check', ...rest] = positionals
 
   if (values['local-only'] && (command !== 'check' || values.explain)) throw new UsageError(t('cli.localUsage'))
+  const prefix = values['sarif-prefix']
+  if (prefix !== undefined && (!values.sarif || /[\\:\x00-\x1f\x7f]/.test(prefix) ||
+      prefix.split('/').some(p => !p || p === '.' || p === '..'))) throw new UsageError(t('cli.auditUsage'))
   const auditFlags = values.baseline !== undefined || values['fail-on'] !== undefined || values['new-only'] || values.sarif
   if (command === 'snapshot' || command === 'audit') {
     const dialect = (values.dialect ?? 'codex') as Dialect
@@ -111,7 +115,7 @@ async function main(argv: string[]): Promise<number> {
     }
     const report = auditManifest(manifest, baseline)
     const failed = auditFailed(report, threshold, values['new-only'])
-    console.log(values.sarif ? JSON.stringify(auditSarif(report), null, 2)
+    console.log(values.sarif ? JSON.stringify(auditSarif(report, prefix), null, 2)
       : values.json ? JSON.stringify({ ...report, threshold, failed, newOnly: Boolean(values['new-only']) }, null, 2) : auditText(report))
     return failed ? 1 : 0
   }

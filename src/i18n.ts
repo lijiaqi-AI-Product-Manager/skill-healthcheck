@@ -208,7 +208,7 @@ const zh = {
   只读目录清单和变更检查，默认 codex。不会读取会话或更新历史。
   skill-healthcheck snapshot <dir> [--dialect codex|claude-code|dsh] [--portable]
   skill-healthcheck audit <dir> [--dialect ...] [--portable] [--baseline <file>] [--new-only]
-                          [--fail-on error|warning|note|never] [--json|--sarif]
+                          [--fail-on error|warning|note|never] [--json|--sarif] [--sarif-prefix path]
 
 选项
   --all            展开所有条目和详情
@@ -464,7 +464,7 @@ Usage
   Read a skills root without sessions or journal writes. Default dialect is codex.
   skill-healthcheck snapshot <dir> [--dialect codex|claude-code|dsh] [--portable]
   skill-healthcheck audit <dir> [--dialect ...] [--portable] [--baseline <file>] [--new-only]
-                          [--fail-on error|warning|note|never] [--json|--sarif]
+                          [--fail-on error|warning|note|never] [--json|--sarif] [--sarif-prefix path]
 
 Options
   --all            show every item and its details
