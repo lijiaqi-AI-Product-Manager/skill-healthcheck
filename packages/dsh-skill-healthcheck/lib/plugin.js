@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 // The dsh plugin body, written against the core library passed in, so it can be tested
 // without a dsh runtime. index.js wires it to the published skill-healthcheck package.
 //
@@ -8,7 +9,7 @@
 // It never modifies skills and never upgrades anything.
 
 const DEBOUNCE_MS = 2000
-const USAGE = 'Usage: /skill-healthcheck [local | why <symptom> | log | ls]'
+const USAGE = 'Usage: /skill-healthcheck [local | audit [codex|claude-code] | why <symptom> | log | ls]'
 
 /**
  * @param {typeof import('skill-healthcheck')} core
@@ -61,7 +62,7 @@ export function createPlugin(core) {
           definitionId: 'dsh-skill-healthcheck',
           name: 'skill-healthcheck',
           description: core.t('plugin.command'),
-          input: { hint: 'local | why <symptom> | log | ls' },
+          input: { hint: 'local | audit [codex|claude-code] | why <symptom> | log | ls' },
           handler: (invocation) => handle(ctx, invocation, config, (cwd) => (lastCwd = cwd)),
         })
       }, 'skill-healthcheck command')
@@ -77,10 +78,17 @@ export function createPlugin(core) {
     const input = String(invocation.rawInput ?? '').trim()
     const [sub = 'check', ...rest] = input.split(/\s+/).filter(Boolean)
     const localOnly = config.localOnly === true || sub === 'local'
-    if (localOnly && !['ls', 'check', 'local'].includes(sub)) return { kind: 'error', text: core.t('plugin.localOnly') }
+    if (localOnly && !['ls', 'check', 'local', 'audit'].includes(sub)) return { kind: 'error', text: core.t('plugin.localOnly') }
     const options = { platform: 'dsh', cwd, localOnly, offline: localOnly || config.offline === true, explain: !localOnly && config.explain === true }
     try {
       switch (sub) {
+        case 'audit': {
+          const [dialect = 'codex'] = rest
+          if (rest.length > 1 || !['codex', 'claude-code'].includes(dialect)) return { kind: 'error', text: USAGE }
+          const folder = dialect === 'codex' ? '.agents' : '.claude'
+          const manifest = core.createManifest(join(cwd, folder, 'skills'), dialect)
+          return ok(core.auditText(core.auditManifest(manifest)))
+        }
         case 'local':
         case 'check': {
           const result = await core.runCheck(options)
