@@ -98,6 +98,7 @@ export function auditHtml(report: AuditReport, threshold: typeof thresholds[numb
 <style>${css}</style></head><body><main>
 <header>${icons.brand}Skill Healthcheck <span>${esc(report.dialect)} / ${t('离线审核', 'Offline audit')}</span></header>
 <div class="hero"><div><h1>${title}</h1><p>${report.count} ${t('项技能', 'skills')} · ${t('阻断门槛', 'Fail on')} ${limit} · ${newOnly ? t('仅新增问题影响结论', 'Gate new findings only') : t('按全部问题判定', 'Gate all findings')}</p></div>${meter}</div>
+${report.untrackedResources ? `<p>${t('部分配套文件无法对比，请更新可信快照。涉及技能', 'Refresh the trusted baseline. Skills without resource history')} ${report.untrackedResources}</p>` : ''}
 ${changes}<section><h2>${t('审核结果', 'Findings')} · ${items.length}</h2>${bar}${rows || t('本次检查没有发现问题。', 'No findings in this scan.')}</section>
 <footer>${icons.shield}${t('包含相对路径，分享前请核对。', 'Includes relative paths. Review before sharing.')}</footer>
 </main>${credit}</body></html>`

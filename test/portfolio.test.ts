@@ -40,6 +40,8 @@ it('reviews bundled files without leaking their contents or alarming legacy user
   expect(JSON.stringify(now)).not.toContain('sensitive material')
   expect(auditManifest(before, now).findings.map(f => f.code)).toContain('resource-removed')
   delete before.items[0]!.resources
+  expect(auditManifest(now, before).untrackedResources).toBe(1)
+  expect(auditHtml(auditManifest(now, before))).toContain('可信快照')
   expect(auditManifest(now, before).findings).toEqual([])
 })
 
